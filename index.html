@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>우리 지도</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
 <style>
   :root{
@@ -19,8 +23,10 @@
        background:linear-gradient(#fff 70%,rgba(255,255,255,0));pointer-events:none}
   .top > *{pointer-events:auto}
   .search{display:flex;gap:6px;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:6px}
-  .search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;padding:8px 10px;background:transparent}
-  .search button{border:0;background:var(--pink);color:#fff;font:inherit;font-weight:700;border-radius:10px;padding:0 16px;cursor:pointer}
+  .search input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;padding:8px 10px;background:transparent}
+  .search button{border:0;white-space:nowrap;background:var(--pink);color:#fff;font:inherit;font-weight:700;border-radius:10px;padding:0 16px;cursor:pointer}
+  .search #reload{display:none;background:#f3f3f5;color:var(--ink);padding:0 12px}
+  @media (display-mode:standalone){ .search #reload{display:block} } /* 앱으로 열면 브라우저 새로고침이 없어서 */
   .chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
   .chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 10px;font:inherit;font-size:14px;
                 white-space:nowrap;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.06)}
@@ -137,6 +143,7 @@
   <form id="searchForm" class="search">
     <input id="q" type="search" placeholder="장소 검색 (예: 성수 카페)" autocomplete="off" enterkeyhint="search">
     <button type="submit">검색</button>
+    <button type="button" id="reload" aria-label="새로고침">↻</button>
   </form>
   <nav class="chips" id="filters">
     <button data-f="course">🗓️ 코스</button>
@@ -261,6 +268,11 @@ function init(){
   document.addEventListener('visibilitychange', () => { document.hidden ? flushDrafts() : refresh(); });
 
   $('#searchForm').addEventListener('submit', e => { e.preventDefault(); search($('#q').value.trim()); $('#q').blur(); });
+  $('#reload').addEventListener('click', async () => {
+    if (!navigator.onLine) return toast('인터넷 확인해줘');
+    await flushDrafts();
+    if (!drafts.size) location.reload(); // 못 보낸 글이 있으면 날아가지 않게 그대로 둔다
+  });
   $('#sheetClose').addEventListener('click', closeSheet);
   $('#filters').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;

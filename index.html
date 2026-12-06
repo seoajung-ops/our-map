@@ -108,6 +108,25 @@
   .v-row .btn{flex:none;border:0;background:var(--pink-soft)}
   .err-text{color:var(--red);font-size:14px;margin-top:8px}
   .err-text:empty{display:none}
+  .bill{border:1px dashed #ddd;border-radius:12px;padding:12px;margin-top:12px;font-size:14px;cursor:pointer}
+  .bill .line{display:flex;justify-content:space-between;gap:12px;margin-top:4px}
+  .bill .sum{font-weight:700;border-top:1px dashed #ddd;margin-top:8px;padding-top:8px}
+  #receipt{position:fixed;inset:0;z-index:55;background:#fff;overflow-y:auto;
+           padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 20px)}
+  #receipt[hidden]{display:none}
+  #receipt > div{max-width:440px;margin:0 auto}
+  #receipt .hint{line-height:1.6}
+  .crop{position:relative;width:fit-content;margin:12px auto 0;overflow:hidden;touch-action:none;user-select:none;cursor:move}
+  .crop canvas{display:block;max-width:100%;max-height:52vh}
+  .crop .box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.6)}
+  .crop i{position:absolute;width:44px;height:44px;border:0 solid var(--pink)}
+  .crop i[data-h=lt]{left:-2px;top:-2px;border-width:5px 0 0 5px;cursor:nwse-resize}
+  .crop i[data-h=rt]{right:-2px;top:-2px;border-width:5px 5px 0 0;cursor:nesw-resize}
+  .crop i[data-h=lb]{left:-2px;bottom:-2px;border-width:0 0 5px 5px;cursor:nesw-resize}
+  .crop i[data-h=rb]{right:-2px;bottom:-2px;border-width:0 5px 5px 0;cursor:nwse-resize}
+  .r-item .price{flex:0 0 100px;text-align:right}
+  .r-item .btn{background:none;padding:8px}
+  #receipt label.check{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:12px}
   #viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;color:#fff}
   #viewer[hidden]{display:none}
   #viewer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -141,7 +160,7 @@
   .near .btn{padding:7px 10px;font-size:13px}
 
   #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;
-         padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;transition:transform .25s;pointer-events:none}
+         padding:10px 16px;border-radius:12px;font-size:14px;z-index:70;transition:transform .25s;pointer-events:none}
   #toast.show{transform:translateX(-50%) translateY(0)}
   .setup{position:fixed;inset:0;display:grid;place-items:center;background:#fff;z-index:100;padding:24px;text-align:center;line-height:1.7}
   .login{display:flex;flex-direction:column;gap:10px;width:min(300px,100%)}
@@ -175,6 +194,8 @@
 </section>
 <!-- 사진을 고르는 동안 카드가 새로 그려져도 안 사라지게 카드 밖에 둔다 -->
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
+<input type="file" id="receiptInput" accept="image/*" hidden>
+<div id="receipt" hidden><div id="receiptBody"></div></div>
 <div id="viewer" hidden><span>불러오는 중</span><img alt="">
   <button class="btn" id="viewerDel">사진 삭제</button><button class="btn" id="viewerClose">닫기</button></div>
 <div id="toast"></div>
@@ -195,7 +216,7 @@
 /* ================= 저장소 (Supabase) ================= */
 // keepalive: 화면을 닫는 순간에 보낸 저장도 끝까지 전송되게 한다 (64KB까지만 돼서 사진에는 못 쓴다)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  global: { fetch: (url, opt) => fetch(url, { ...opt, keepalive: typeof opt?.body === 'string' }) }
+  global: { fetch: (url, opt) => fetch(url, { ...opt, keepalive: typeof opt?.body === 'string' && opt.body.length < 20000 }) }
 });
 const check = ({ data, error }) => { if (error) throw error; return data; };
 const table = name => ({
@@ -309,6 +330,7 @@ function init(){
   });
   $('#sheetClose').addEventListener('click', closeSheet);
   $('#photoInput').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addPhotos(photoFor, files); });
+  $('#receiptInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openCrop(f); });
   $('#viewerClose').addEventListener('click', () => { $('#viewer').hidden = true; });
   $('#viewerDel').addEventListener('click', removePhoto);
   $('#filters').addEventListener('click', e => {
@@ -982,6 +1004,7 @@ function visitCard(v, { date } = {}){
     <div class="name">${esc(p?.name)}</div>
     ${tags.length ? `<div class="meta">${tags.join(' · ')}</div>` : ''}
     ${v.comment ? `<div class="text">${esc(v.comment)}</div>` : ''}
+    ${v.receipt ? `<div class="meta">🧾 ${esc(receiptLine(v.receipt))}</div>` : ''}
     <div class="thumbs">${photos.slice(0, 3).map(thumb).join('')}</div>
     ${photos.length > 3 ? `<div class="meta">사진 ${photos.length}장</div>` : ''}
   </div>`;
@@ -1039,6 +1062,7 @@ function drawVisit(){
     <div class="thumbs"></div>
     <div class="err-text" role="alert"></div>
     <button class="btn ghost wide" data-act="photo"></button>
+    <div id="bill"></div>
     <button class="btn visited wide" data-act="back">완료</button>
     <div class="hint">쓰는 대로 저장돼</div>
     <div class="foot"><button class="btn danger" data-act="delete">기록 삭제</button></div>
@@ -1064,6 +1088,8 @@ function drawVisit(){
     if (act === 'back') closeVisit();
     if (act === 'photo') { photoFor = v.id; $('#photoInput').click(); }
     if (act === 'delete') removeVisit(v.id);
+    if (act === 'receipt') { receiptFor = v.id; $('#receiptInput').click(); }
+    if (act === 'bill') { receiptFor = v.id; openReceiptForm(data.visits.find(x => x.id === v.id).receipt); }
   };
 }
 
@@ -1074,6 +1100,7 @@ function updateVisit(){
   const auto = data.anniversaries.filter(a => a.id !== v.anniversary_id && isAnniversary(a, v));
   $('#autoHint').textContent = auto.length ? `🎂 ${auto.map(a => a.name).join(', ')} 날이라 기념일에도 자동으로 나와` : '';
   root.querySelector('.thumbs').innerHTML = photosOf(v).map(thumb).join('');
+  $('#bill').innerHTML = v.receipt ? billHTML(v.receipt) : `<button class="btn ghost wide" data-act="receipt">🧾 영수증 읽기</button>`;
   root.querySelector('.err-text').textContent = uploadErr?.id === v.id ? uploadErr.text : '';
   const b = root.querySelector('[data-act=photo]');
   b.disabled = uploading > 0;
@@ -1206,6 +1233,136 @@ async function removePhoto(){
   forget('photos', id);
   $('#viewer').hidden = true;
   updateVisit();
+}
+
+/* ================= 추억: 영수증 ================= */
+// 영수증 사진은 저장하지 않는다. 잘라낸 부분만 제미나이에 보내고, 확인하고 고친 내용만 저장한다
+let receiptFor = null, receiptTurn = 0; // 영수증을 붙일 기록, 닫은 뒤에 늦게 온 답을 버리려고 세는 번호
+const won = n => `${n.toLocaleString()}원`;
+const receiptLine = r => [r.summary || r.items.map(i => i.name).filter(Boolean).join(', ') || r.store, r.total ? won(r.total) : ''].filter(Boolean).join(' · ') || '영수증';
+
+function billHTML(r){
+  return `<div class="bill" data-act="bill">
+    <b>🧾 ${esc(r.store || '영수증')}</b>
+    ${r.summary ? `<div class="meta">${esc(r.summary)}</div>` : ''}
+    ${r.items.map(i => `<div class="line"><span>${esc(i.name)}</span><span>${i.price ? won(i.price) : ''}</span></div>`).join('')}
+    ${r.total ? `<div class="line sum"><span>합계</span><span>${won(r.total)}</span></div>` : ''}
+    <div class="hint">눌러서 고치기</div></div>`;
+}
+function closeReceipt(){ receiptTurn++; $('#receipt').hidden = true; $('#receiptBody').innerHTML = ''; }
+
+// 보낼 부분만 남기는 화면
+async function openCrop(file){
+  let img;
+  try { img = await createImageBitmap(file); } catch (e) { console.error(e); return toast('열 수 없는 사진이야'); }
+  const k = Math.min(1, 2400 / Math.max(img.width, img.height));
+  $('#receiptBody').innerHTML = `
+    <div class="d-name">필요한 부분만 남겨줘</div>
+    <p class="hint">모서리를 끌어서 <b>카드번호, 이름, 전화번호가 안 들어가게</b> 잘라줘. 밝은 부분만 구글 제미나이로 가. 무료라서 구글이 제품 개선에 쓰거나 사람이 볼 수도 있어.</p>
+    <div class="crop"><canvas></canvas><div class="box"><i data-h="lt"></i><i data-h="rt"></i><i data-h="lb"></i><i data-h="rb"></i></div></div>
+    <div class="err-text" role="alert"></div>
+    <button class="btn visited wide" id="cropSend">밝은 부분만 보내서 읽기</button>
+    <button class="btn ghost wide" id="cropHand">안 보내고 직접 적기</button>
+    <div class="foot"><button class="btn danger" id="cropCancel">취소</button></div>`;
+  const root = $('#receiptBody'), canvas = root.querySelector('canvas'), wrap = root.querySelector('.crop'), box = root.querySelector('.box');
+  canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  $('#receipt').hidden = false;
+  $('#receipt').scrollTop = 0;
+
+  // 남길 부분의 왼쪽, 위, 오른쪽, 아래 (0부터 1까지)
+  let c = { l: .08, t: .08, r: .92, b: .92 };
+  const draw = () => Object.assign(box.style, { left: `${c.l * 100}%`, top: `${c.t * 100}%`, width: `${(c.r - c.l) * 100}%`, height: `${(c.b - c.t) * 100}%` });
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  draw();
+  let sending = false;
+  wrap.onpointerdown = e => {
+    if (sending) return;
+    e.preventDefault();
+    wrap.setPointerCapture(e.pointerId);
+    const h = e.target.dataset.h, from = { ...c }, size = wrap.getBoundingClientRect();
+    const minW = Math.min(1, 90 / size.width), minH = Math.min(1, 90 / size.height); // 모서리 손잡이끼리 안 겹치게
+    wrap.onpointermove = m => {
+      const dx = (m.clientX - e.clientX) / size.width, dy = (m.clientY - e.clientY) / size.height;
+      if (!h) { // 안쪽을 끌면 통째로 움직인다
+        const x = clamp(dx, -from.l, 1 - from.r), y = clamp(dy, -from.t, 1 - from.b);
+        c = { l: from.l + x, r: from.r + x, t: from.t + y, b: from.b + y };
+      } else {
+        if (h[0] === 'l') c.l = clamp(from.l + dx, 0, Math.max(0, from.r - minW)); else c.r = clamp(from.r + dx, Math.min(1, from.l + minW), 1);
+        if (h[1] === 't') c.t = clamp(from.t + dy, 0, Math.max(0, from.b - minH)); else c.b = clamp(from.b + dy, Math.min(1, from.t + minH), 1);
+      }
+      draw();
+    };
+  };
+  wrap.onpointerup = wrap.onpointercancel = () => { wrap.onpointermove = null; };
+
+  $('#cropCancel').onclick = closeReceipt;
+  $('#cropHand').onclick = () => openReceiptForm(null);
+  $('#cropSend').onclick = async () => {
+    const turn = ++receiptTurn, btn = $('#cropSend'), err = root.querySelector('.err-text');
+    sending = btn.disabled = true; btn.textContent = '읽는 중 (30초쯤 걸릴 수 있어)'; err.textContent = '';
+    try {
+      const part = document.createElement('canvas');
+      part.width = Math.max(1, Math.round((c.r - c.l) * canvas.width)); part.height = Math.max(1, Math.round((c.b - c.t) * canvas.height));
+      part.getContext('2d').drawImage(canvas, -Math.round(c.l * canvas.width), -Math.round(c.t * canvas.height));
+      const blob = await shrink(part, 1600, .85);
+      const url = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(blob); });
+      const r = check(await sb.functions.invoke('receipt', { body: { image: url.split(',')[1] } }));
+      if (turn === receiptTurn) openReceiptForm(r, true);
+    } catch (e) {
+      console.error(e);
+      if (turn !== receiptTurn) return;
+      err.textContent = { 429: '지금은 무료로 읽을 수 있는 양을 다 썼어. 나중에 다시 하거나 직접 적어줘.', 503: '제미나이가 지금 바빠. 조금 뒤에 다시 하거나 직접 적어줘.', 422: '영수증 글자를 못 읽었어. 더 크게 나오게 자르거나 직접 적어줘.' }[e.context?.status]
+        || '영수증을 못 읽었어. 인터넷을 확인하고 다시 하거나 직접 적어줘.';
+      sending = btn.disabled = false; btn.textContent = '다시 읽기';
+    }
+  };
+}
+
+// 읽은 내용을 보여주고 고치는 화면. 저장을 눌러야 저장된다
+function openReceiptForm(r, fromAI){
+  receiptTurn++;
+  const id = receiptFor, v = data.visits.find(x => x.id === id);
+  if (!v) { closeReceipt(); return toast('방금 삭제된 기록이야'); }
+  const row = i => `<div class="v-row r-item"><input class="name" value="${esc(i.name)}" placeholder="먹은 것, 산 것" aria-label="항목 이름">
+    <input class="price" value="${i.price || ''}" inputmode="numeric" placeholder="금액" aria-label="금액"><button type="button" class="btn" data-del aria-label="빼기">✕</button></div>`;
+  const newDate = fromAI && /^\d{4}-\d\d-\d\d$/.test(r.date) && !isNaN(new Date(r.date)) && r.date !== v.date ? r.date : null;
+  const items = r?.items.length ? r.items : [{ name: '', price: 0 }];
+  $('#receiptBody').innerHTML = `<form>
+    <div class="d-name">${fromAI ? '이렇게 읽었어. 맞아?' : '영수증 내용'}</div>
+    ${fromAI ? `<p class="hint">틀릴 수 있으니까 보고 고쳐줘. 저장을 눌러야 저장돼.</p>` : ''}
+    <div class="v-row"><input id="rStore" value="${esc(r?.store)}" placeholder="가게" aria-label="가게"></div>
+    <div class="v-row"><input id="rSummary" value="${esc(r?.summary)}" placeholder="한 줄 요약 (예: 파스타랑 피자 먹었어)" aria-label="한 줄 요약"></div>
+    <div id="rItems">${items.map(row).join('')}</div>
+    <button type="button" class="btn ghost" id="rAdd">+ 항목</button>
+    <div class="v-row"><input id="rTotal" value="${r?.total || ''}" inputmode="numeric" placeholder="합계" aria-label="합계"></div>
+    ${newDate ? `<label class="check"><input type="checkbox" id="rDate"> 기록 날짜도 ${dateText(newDate)}로 바꾸기</label>` : ''}
+    <button class="btn visited wide" id="rSave">저장</button>
+    <div class="foot">${v.receipt ? `<button type="button" class="btn danger" id="rDelete">영수증 삭제</button>` : ''}<button type="button" class="btn danger" id="rCancel">취소</button></div>
+  </form>`;
+  $('#receipt').hidden = false;
+  $('#receipt').scrollTop = 0;
+  const num = t => parseInt(t.replace(/[^\d-]/g, ''), 10) || 0;
+  const save = async patch => {
+    $('#rSave').disabled = true;
+    try { await write(() => Store.visits.update(id, patch)); }
+    catch (e) { console.error(e); toast('저장 못 했어. 다시 해줘'); if ($('#rSave')) $('#rSave').disabled = false; return; } // 고친 내용은 그대로 둔다
+    [data, confirmed].forEach(d => Object.assign(d.visits.find(x => x.id === id) || {}, structuredClone(patch)));
+    closeReceipt();
+    if (view === 'visit') drawVisit();
+  };
+  $('#rAdd').onclick = () => { $('#rItems').insertAdjacentHTML('beforeend', row({ name: '', price: 0 })); $('#rItems').lastElementChild.querySelector('input').focus(); };
+  $('#rItems').onclick = e => { if (e.target.closest('[data-del]')) e.target.closest('.r-item').remove(); };
+  $('#rCancel').onclick = closeReceipt;
+  if (v.receipt) $('#rDelete').onclick = () => { if (confirm('영수증 내용을 삭제할까?')) save({ receipt: null }); };
+  $('#receiptBody form').onsubmit = e => {
+    e.preventDefault();
+    const list = [...document.querySelectorAll('.r-item')].map(x => ({ name: x.querySelector('.name').value.trim(), price: num(x.querySelector('.price').value) })).filter(i => i.name || i.price);
+    const receipt = { store: $('#rStore').value.trim(), summary: $('#rSummary').value.trim(), items: list, total: num($('#rTotal').value) };
+    if (!receipt.store && !receipt.summary && !list.length && !receipt.total) return toast('적은 내용이 없어');
+    save({ receipt, ...($('#rDate')?.checked ? { date: newDate } : {}) });
+  };
 }
 
 /* ================= 추억: 달별, 지역별, 기념일 ================= */

@@ -51,10 +51,12 @@
          box-shadow:0 -4px 20px rgba(0,0,0,.12);max-height:62vh;overflow-y:auto;
          padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);transition:transform .25s}
   .sheet.hidden{transform:translateY(110%)}
+  .sheet.tall{max-height:calc(100dvh - env(safe-area-inset-top) - 118px)} /* 추억은 지도보다 사진과 글이 먼저다 */
   .handle{width:40px;height:4px;border-radius:4px;background:#ddd;margin:0 auto 10px}
   .close{position:absolute;top:10px;right:12px;border:0;background:#f3f3f5;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px}
   @media (min-width:768px){
-    .top{width:400px;right:auto}
+    .top{width:540px;right:auto}
+    .search{width:376px}
     .sheet{left:12px;right:auto;bottom:12px;width:376px;border-radius:20px;max-height:calc(100vh - 150px)}
     .sheet.hidden{transform:translateX(-120%)}
   }
@@ -79,27 +81,39 @@
   .d-head{padding-right:36px}
   .d-name{font-size:21px;font-weight:800}
   .d-meta{font-size:13px;color:var(--sub);margin-top:4px;line-height:1.5}
-  .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px;margin-top:8px}
-  .badge.open{background:#e3f7ed;color:var(--green)}
-  .badge.closed{background:#fde8e8;color:var(--red)}
-  .badge.unknown{background:#f3f3f5;color:var(--sub)}
   .seg{display:flex;background:#f3f3f5;border-radius:12px;padding:4px;margin:14px 0}
   .seg button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--sub)}
   .seg button.on.visited{background:#fff;color:#c2385c;box-shadow:0 1px 4px rgba(0,0,0,.08)}
   .seg button.on.wish{background:#fff;color:#9a6a00;box-shadow:0 1px 4px rgba(0,0,0,.08)}
   .field{margin-top:14px}
   .field label.t{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
-  .hours{display:flex;align-items:center;gap:6px}
-  .hours input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:15px}
-  .days{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
-  .days label{cursor:pointer}
-  .days input{display:none}
-  .days span{display:inline-block;width:34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:#f3f3f5;font-size:13px;font-weight:600}
-  .days input:checked + span{background:var(--red);color:#fff}
   .hint{font-size:12px;color:var(--sub);margin-top:6px}
   textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;resize:vertical;min-height:70px}
   .links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
   .foot{text-align:center;margin-top:12px}
+
+  /* 추억 */
+  .sheet h3.group{color:var(--ink);font-size:18px;font-weight:800;margin:18px 0 4px}
+  .day{font-size:14px;font-weight:700;margin:12px 0 2px}
+  .visit{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:8px;cursor:pointer}
+  .visit .name{font-weight:700;font-size:16px}
+  .visit .meta{font-size:13px;color:var(--sub);margin-top:2px}
+  .visit .text{font-size:15px;line-height:1.5;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px}
+  .thumbs:empty,#autoHint:empty{display:none}
+  .thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#f3f3f5;cursor:pointer;display:block}
+  .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .v-row{display:flex;gap:8px;margin:10px 0}
+  .v-row > *{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px;background:#fff}
+  .v-row .btn{flex:none;border:0;background:var(--pink-soft)}
+  .err-text{color:var(--red);font-size:14px;margin-top:8px}
+  .err-text:empty{display:none}
+  #viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;color:#fff}
+  #viewer[hidden]{display:none}
+  #viewer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #viewer button{position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.5);color:#fff}
+  #viewerClose{right:12px}
+  #viewerDel{left:12px}
 
   /* 코스 */
   .back{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--sub);cursor:pointer;padding:6px 0;margin-bottom:4px}
@@ -147,6 +161,7 @@
   </form>
   <nav class="chips" id="filters">
     <button data-f="course">🗓️ 코스</button>
+    <button data-f="memory">💌 추억</button>
     <button data-f="all" class="on">전체 <span id="cAll">0</span></button>
     <button data-f="visited">💗 갔던 곳 <span id="cVisited">0</span></button>
     <button data-f="wish">⭐ 가고 싶은 곳 <span id="cWish">0</span></button>
@@ -158,6 +173,10 @@
   <button class="close" id="sheetClose" aria-label="닫기">✕</button>
   <div id="sheetBody"></div>
 </section>
+<!-- 사진을 고르는 동안 카드가 새로 그려져도 안 사라지게 카드 밖에 둔다 -->
+<input type="file" id="photoInput" accept="image/*" multiple hidden>
+<div id="viewer" hidden><span>불러오는 중</span><img alt="">
+  <button class="btn" id="viewerDel">사진 삭제</button><button class="btn" id="viewerClose">닫기</button></div>
 <div id="toast"></div>
 
 <script>
@@ -174,13 +193,20 @@
 
 <script>
 /* ================= 저장소 (Supabase) ================= */
-// keepalive: 화면을 닫는 순간에 보낸 저장도 끝까지 전송되게 한다
+// keepalive: 화면을 닫는 순간에 보낸 저장도 끝까지 전송되게 한다 (64KB까지만 돼서 사진에는 못 쓴다)
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  global: { fetch: (url, opt) => fetch(url, { ...opt, keepalive: true }) }
+  global: { fetch: (url, opt) => fetch(url, { ...opt, keepalive: typeof opt?.body === 'string' }) }
 });
 const check = ({ data, error }) => { if (error) throw error; return data; };
-const table = (name, order) => ({
-  async load(){ return check(await sb.from(name).select('*').order(order)); },
+const table = name => ({
+  async load(){ // 서버가 한 번에 1,000줄까지만 줘서 나눠 받는다
+    const all = [];
+    for (;;) {
+      const rows = check(await sb.from(name).select('*').order('created_at').order('id').range(all.length, all.length + 999));
+      all.push(...rows);
+      if (rows.length < 1000) return all;
+    }
+  },
   async add(row){ check(await sb.from(name).insert(row)); },
   async update(id, patch){
     const rows = check(await sb.from(name).update(patch).eq('id', id).select('id'));
@@ -189,22 +215,29 @@ const table = (name, order) => ({
   async remove(id){ check(await sb.from(name).delete().eq('id', id)); }
 });
 const Store = {
-  places: table('places', 'created_at'),
-  courses: table('courses', 'created_at'),
-  stops: table('course_stops', 'created_at')
+  places: table('places'),
+  courses: table('courses'),
+  stops: table('course_stops'),
+  visits: table('visits'),
+  photos: table('photos'),
+  anniversaries: table('anniversaries')
 };
 
 /* ================= 상태 ================= */
 let map, ps;
-let data = { places: [], courses: [], stops: [] };      // 화면에 보이는 목록 (장소, 코스, 코스에 담은 장소)
-let confirmed = { places: [], courses: [], stops: [] }; // 서버에 저장된 게 확인된 목록 (저장 실패하면 이걸로 되돌린다)
+// 장소, 코스, 코스에 담은 장소, 다녀온 기록, 사진, 기념일
+const KINDS = Object.keys(Store);
+const emptyData = () => Object.fromEntries(KINDS.map(k => [k, []]));
+let data = emptyData();      // 화면에 보이는 목록
+let confirmed = emptyData(); // 서버에 저장된 게 확인된 목록 (저장 실패하면 이걸로 되돌린다)
 const drafts = new Map();                               // 아직 안 보낸 글 (메모, 코스 이름, 코멘트)
 let filter = 'all';
 let overlays = {};      // id -> CustomOverlay
 let tmpOverlays = [];   // 검색 결과 임시 핀
 let activeId = null;
 let courseId = null;    // 보고 있는 코스
-let view = null;        // 카드에 뜬 코스 화면: 'list' | 'course' | 'pick'(다음 장소 고르기)
+let view = null;        // 카드에 뜬 화면: 'list' | 'course' | 'pick'(다음 장소 고르기) | 'memory' | 'visit'
+let visitId = null;     // 보고 있는 기록
 
 const DAYS = ['일','월','화','수','목','금','토'];
 const $ = s => document.querySelector(s);
@@ -270,16 +303,21 @@ function init(){
   $('#searchForm').addEventListener('submit', e => { e.preventDefault(); search($('#q').value.trim()); $('#q').blur(); });
   $('#reload').addEventListener('click', async () => {
     if (!navigator.onLine) return toast('인터넷 확인해줘');
+    if (uploading) return toast('사진을 올리는 중이야. 조금만 기다려줘');
     await flushDrafts();
     if (!drafts.size) location.reload(); // 못 보낸 글이 있으면 날아가지 않게 그대로 둔다
   });
   $('#sheetClose').addEventListener('click', closeSheet);
+  $('#photoInput').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addPhotos(photoFor, files); });
+  $('#viewerClose').addEventListener('click', () => { $('#viewer').hidden = true; });
+  $('#viewerDel').addEventListener('click', removePhoto);
   $('#filters').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.f === 'course') {
       // 코스를 보다가 카드만 닫았으면 그 코스를 다시 연다
       return courseId && $('#sheet').classList.contains('hidden') ? openCourse(courseId) : openCourseList();
     }
+    if (b.dataset.f === 'memory') { courseId = null; memTop = 0; return openMemory(); }
     if (view || courseId) { courseId = null; closeSheet(); }
     filter = b.dataset.f;
     renderPins(); fitToPlaces();
@@ -335,7 +373,9 @@ function updateChips(){
   $('#cAll').textContent = data.places.length;
   $('#cVisited').textContent = data.places.filter(p => p.status === 'visited').length;
   $('#cWish').textContent = data.places.filter(p => p.status === 'wish').length;
-  const on = view || courseId ? 'course' : filter;
+  const memory = view === 'memory' || view === 'visit';
+  $('#sheet').classList.toggle('tall', memory);
+  const on = memory ? 'memory' : view || courseId ? 'course' : filter;
   document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.f === on));
   $('#q').placeholder = courseId ? '코스에 담을 장소 검색' : '장소 검색 (예: 성수 카페)';
 }
@@ -378,7 +418,8 @@ function showResults(list, title){
       <div class="name">${esc(d.place_name)}</div>
       <div class="meta">${esc(shortCat(d))} · ${esc(d.road_address_name || d.address_name)}${last ? `<br>${esc(last.name)}에서 직선 ${km(distance(last, { lat: +d.y, lng: +d.x }))}` : ''}</div>
       <div class="acts">${courseId ? `<button class="btn visited" data-stop="${i}">+ 코스에 담기</button>` : saved
-        ? `<span class="saved-tag">${saved.status === 'visited' ? '💗 갔던 곳' : '⭐ 가고 싶은 곳'}에 저장됨</span>`
+        ? `<span class="saved-tag">${saved.status === 'visited' ? '💗 갔던 곳' : '⭐ 가고 싶은 곳'}에 저장됨</span>
+           <button class="btn visited" data-record="${saved.id}">+ 기록 남기기</button>`
         : `<button class="btn wish" data-add="wish" data-i="${i}">⭐ 가고 싶어</button>
            <button class="btn visited" data-add="visited" data-i="${i}">💗 갔어</button>`}
       </div></div>`;
@@ -386,6 +427,8 @@ function showResults(list, title){
 
   $('#sheetBody').onclick = e => {
     if (pickClick(e)) return;
+    const rec = e.target.closest('[data-record]');
+    if (rec) return addVisit(rec.dataset.record);
     const add = e.target.closest('[data-add]');
     if (add) { e.stopPropagation(); return addPlace(lastResults[+add.dataset.i], add.dataset.add); }
     const r = e.target.closest('.result');
@@ -429,6 +472,7 @@ function showConfirmed(){
   if (gone) courseId = null;
   renderPins();
   if (gone) { if (view) openCourseList(); toast('방금 삭제된 코스야'); }
+  if (view === 'visit' && !data.visits.some(v => v.id === visitId)) { openMemory(); toast('방금 삭제된 기록이야'); }
   if (activeId && !data.places.some(p => p.id === activeId)) { closeSheet(); toast('방금 삭제된 곳이야'); }
 }
 
@@ -439,10 +483,10 @@ async function refresh(){
     do { // 받아오는 사이에 내가 또 저장했으면 다시 받는다
       await queue;
       seq = writeSeq;
-      lists = await Promise.all([Store.places.load(), Store.courses.load(), Store.stops.load()]);
+      lists = await Promise.all(KINDS.map(k => Store[k].load()));
     } while (seq !== writeSeq);
-    confirmed = { places: lists[0], courses: lists[1], stops: lists[2] };
-    const card = () => JSON.stringify(data.places.find(p => p.id === activeId));
+    confirmed = Object.fromEntries(KINDS.map((k, i) => [k, lists[i]]));
+    const card = () => { const v = data.visits.filter(x => x.place_id === activeId); return JSON.stringify([data.places.find(p => p.id === activeId), v, v.map(photosOf)]); };
     const before = card();
     showConfirmed();
     // 열어둔 카드를 상대가 바꿨으면 새로 그린다. 글을 쓰는 중이면 방해하지 않는다
@@ -450,6 +494,8 @@ async function refresh(){
     if (activeId && card() !== before) openDetail(activeId);
     if (view === 'course' && courseState() !== drawnCourse) drawCourse();
     if (view === 'list') openCourseList();
+    if (view === 'visit' && memoryState() !== drawnMemory) drawVisit();
+    if (view === 'memory' && memoryState() !== drawnMemory) drawMemory();
   } catch (e) { console.error(e); toast('목록을 못 불러왔어. 인터넷 확인해줘'); }
 }
 
@@ -492,10 +538,9 @@ function forget(kind, id){
   data[kind] = data[kind].filter(x => x.id !== id);
   confirmed[kind] = confirmed[kind].filter(x => x.id !== id);
 }
-async function addPlace(d, status){
-  if (adding) return;
-  if (data.places.some(p => p.kakao_id === d.id)) return toast('이미 저장된 곳이야');
-  const p = {
+// 카카오 검색 결과를 저장할 모양으로 바꾼다 / 저장된 장소를 검색 결과 모양으로 바꾼다
+function placeRow(d, status){
+  return {
     id: uid(),
     kakao_id: d.id,
     name: d.place_name,
@@ -505,10 +550,18 @@ async function addPlace(d, status){
     kakao_url: d.place_url,
     lat: +d.y, lng: +d.x,
     status,
-    hours: { open: '', close: '', closed: [] },
     memo: '',
     created_at: new Date().toISOString()
   };
+}
+const asResult = p => ({
+  id: p.kakao_id, place_name: p.name, category_group_name: p.category, road_address_name: p.address, place_url: p.kakao_url, x: p.lng, y: p.lat
+});
+
+async function addPlace(d, status){
+  if (adding) return;
+  if (data.places.some(p => p.kakao_id === d.id)) return toast('이미 저장된 곳이야');
+  const p = placeRow(d, status);
   adding = true;
   try { await write(() => Store.places.add(p)); }
   catch (e) {
@@ -520,7 +573,8 @@ async function addPlace(d, status){
   keep('places', p);
   clearTmp();
   if (filter !== 'all' && filter !== status) filter = 'all';
-  toast(status === 'visited' ? '💗 갔던 곳에 추가했어' : '⭐ 가고 싶은 곳에 추가했어');
+  if (status === 'visited') return addVisit(p.id); // 갔던 곳은 바로 기록을 쓴다
+  toast('⭐ 가고 싶은 곳에 추가했어');
   openDetail(p.id);
 }
 
@@ -535,6 +589,7 @@ function update(id, patch, kind = 'places'){
     showConfirmed();
     if (activeId === id) openDetail(id);
     if (view === 'course') drawCourse();
+    if (view === 'visit') drawVisit();
     toast('저장 못 했어. 다시 해줘');
     refresh(); // 인터넷이 끊겼으면 오래 걸려서, 되돌리고 알린 다음에 한다
   });
@@ -542,33 +597,19 @@ function update(id, patch, kind = 'places'){
 
 async function removePlace(id){
   const p = data.places.find(x => x.id === id);
+  if (data.visits.some(v => v.place_id === id)) return toast('기록이 있어서 못 지워. 기록부터 지워줘');
   if (!p || !confirm(`'${p.name}' 삭제할까?`)) return;
   try { await write(() => Store.places.remove(id)); }
-  catch (e) { console.error(e); return toast('삭제 못 했어. 인터넷 확인해줘'); }
+  catch (e) {
+    console.error(e);
+    if (e.code === '23503') { await refresh(); return toast('기록이 있어서 못 지워. 기록부터 지워줘'); } // 상대가 방금 기록을 남겼다
+    return toast('삭제 못 했어. 인터넷 확인해줘');
+  }
   forget('places', id);
   activeId = null;
   renderPins();
   closeSheet();
   toast('삭제했어');
-}
-
-/* ================= 영업 여부 ================= */
-const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-function openState(h){
-  if (!h || !h.open || !h.close) return null;
-  const now = new Date(), day = now.getDay(), cur = now.getHours() * 60 + now.getMinutes();
-  const o = toMin(h.open), c = toMin(h.close), closed = h.closed || [];
-  if (o === c) return !closed.includes(day);                 // 24시간
-  if (c > o) return !closed.includes(day) && cur >= o && cur < c;
-  // 자정 넘어가는 영업 (예: 18:00 ~ 02:00)
-  if (cur >= o) return !closed.includes(day);
-  if (cur < c) return !closed.includes((day + 6) % 7);
-  return false;
-}
-function badgeHTML(p){
-  const s = openState(p.hours);
-  if (s === null) return `<span class="badge unknown">영업시간 미입력</span>`;
-  return s ? `<span class="badge open">● 지금 영업 중</span>` : `<span class="badge closed">● 지금 영업 안 함</span>`;
 }
 
 /* ================= 네이버 링크 ================= */
@@ -586,12 +627,11 @@ function openDetail(id){
   activeId = id;
   renderPins();
 
-  const h = p.hours || { open: '', close: '', closed: [] };
+  const visits = data.visits.filter(v => v.place_id === id).sort(newest);
   $('#sheetBody').innerHTML = `
     <div class="d-head">
       <div class="d-name">${esc(p.name)}</div>
       <div class="d-meta">${esc(p.category)} · ${esc(p.address)}${p.phone ? `<br>📞 ${esc(p.phone)}` : ''}</div>
-      <div id="badge">${badgeHTML(p)}</div>
     </div>
 
     <div class="seg" id="seg">
@@ -600,14 +640,9 @@ function openDetail(id){
     </div>
 
     <div class="field">
-      <label class="t">🕐 영업시간</label>
-      <div class="hours">
-        <input type="time" id="hOpen" value="${esc(h.open)}"> ~ <input type="time" id="hClose" value="${esc(h.close)}">
-      </div>
-      <div class="days" id="days">
-        ${DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${h.closed?.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}
-      </div>
-      <div class="hint">빨간 요일 = 휴무일 · 자정 넘는 곳은 마감을 02:00처럼 입력</div>
+      <label class="t">💌 기록 ${visits.length || ''}</label>
+      ${visits.map(v => visitCard(v, { date: true })).join('')}
+      <button class="btn visited wide" id="newVisit">+ 기록 남기기</button>
     </div>
 
     <div class="field">
@@ -628,19 +663,16 @@ function openDetail(id){
     document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b));
     renderPins();
   };
-  const saveHours = () => {
-    const closed = [...document.querySelectorAll('#days input:checked')].map(x => +x.value);
-    update(id, { hours: { open: $('#hOpen').value, close: $('#hClose').value, closed } });
-    $('#badge').innerHTML = badgeHTML(data.places.find(x => x.id === id));
-  };
-  $('#hOpen').onchange = saveHours;
-  $('#hClose').onchange = saveHours;
-  $('#days').onchange = saveHours;
   $('#memo').oninput = e => typeText('places', id, 'memo', e.target.value);
   $('#del').onclick = () => removePlace(id);
-  $('#sheetBody').onclick = null;
+  $('#newVisit').onclick = () => addVisit(id);
+  $('#sheetBody').onclick = e => {
+    const v = e.target.closest('[data-visit]');
+    if (v) openVisit(v.dataset.visit);
+  };
 
   openSheet();
+  loadPhotos();
   panToVisible(p.lat, p.lng);
 }
 
@@ -781,6 +813,7 @@ function drawCourse(){
       </div>${i < list.length - 1 ? legHTML(s, list[i + 1]) : ''}`).join('')}
     <div class="hint" id="guessHint" hidden>어림: 카카오에서 시간을 못 받아서 직선거리로 계산한 값이야</div>
     <button class="btn visited wide" data-act="pick">+ ${list.length ? '다음' : '첫'} 장소</button>
+    ${list.length ? `<button class="btn ghost wide" data-act="done">💗 다녀왔어 (추억으로 남기기)</button>` : ''}
     <div class="foot"><button class="btn danger" data-act="delete">코스 삭제</button></div>
   </div>`;
   sheet.scrollTop = top;
@@ -816,6 +849,7 @@ function drawCourse(){
     if (act === 'down') moveStop(id, 1);
     if (act === 'remove') removeStop(id);
     if (act === 'delete') removeCourse(c.id);
+    if (act === 'done') finishCourse(c.id);
   };
 }
 
@@ -884,9 +918,7 @@ async function showNear(kind){
   const far = d => last ? distance(last, { lat: +d.y, lng: +d.x }) : 0;
   let list, title = '⭐ 가고 싶은 곳';
   if (kind === 'wish') {
-    list = data.places.filter(p => p.status === 'wish').map(p => ({
-      id: p.kakao_id, place_name: p.name, category_group_name: p.category, road_address_name: p.address, place_url: p.kakao_url, x: p.lng, y: p.lat
-    }));
+    list = data.places.filter(p => p.status === 'wish').map(asResult);
   } else {
     const { Status, SortBy } = kakao.maps.services;
     title = `${last.name} 근처 ${NEAR[kind][0]}`;
@@ -926,6 +958,337 @@ async function addStop(d){
   openCourse(id);
   document.querySelector(`.stop[data-id="${s.id}"]`).scrollIntoView({ block: 'center' });
   toast(`${s.name} 담았어`);
+}
+
+/* ================= 추억: 기록 ================= */
+let memTab = 'month', memTop = 0, drawnMemory;
+let visitFrom = 'memory';          // 기록을 닫으면 돌아갈 곳: 'memory' | 'place'
+let photoFor = null, uploading = 0, uploadErr = null; // 사진을 붙일 기록, 남은 장수, 실패 안내 { id, text }
+
+const today = () => new Date().toLocaleDateString('sv'); // 2026-12-07 모양
+const newest = (a, b) => b.date.localeCompare(a.date) || a.created_at.localeCompare(b.created_at); // 최근 날짜부터, 같은 날은 쓴 순서대로
+const placeOf = v => data.places.find(p => p.id === v.place_id);
+const photosOf = v => data.photos.filter(p => p.visit_id === v.id);
+// 손으로 붙인 기념일 + 해마다 같은 날
+const isAnniversary = (a, v) => a.id === v.anniversary_id || (a.date.slice(5) === v.date.slice(5) && v.date >= a.date);
+const anniversariesOf = v => data.anniversaries.filter(a => isAnniversary(a, v));
+const memoryState = () => JSON.stringify([data.visits, data.photos, data.anniversaries, data.places, uploading, uploadErr]);
+const thumb = p => `<img data-path="${p.id}_s.jpg" data-photo="${p.id}" alt="사진">`;
+
+function visitCard(v, { date } = {}){
+  const p = placeOf(v), photos = photosOf(v), tags = anniversariesOf(v).map(a => `🎂 ${esc(a.name)}`);
+  if (date) tags.unshift(dateText(v.date));
+  return `<div class="visit" data-visit="${v.id}">
+    <div class="name">${esc(p?.name)}</div>
+    ${tags.length ? `<div class="meta">${tags.join(' · ')}</div>` : ''}
+    ${v.comment ? `<div class="text">${esc(v.comment)}</div>` : ''}
+    <div class="thumbs">${photos.slice(0, 3).map(thumb).join('')}</div>
+    ${photos.length > 3 ? `<div class="meta">사진 ${photos.length}장</div>` : ''}
+  </div>`;
+}
+
+async function addVisit(placeId){
+  if (adding) return;
+  const v = { id: uid(), place_id: placeId, date: today(), comment: '', anniversary_id: null, created_at: new Date().toISOString() };
+  adding = true;
+  try { await write(() => Store.visits.add(v)); }
+  catch (e) { console.error(e); return toast('기록을 못 만들었어. 인터넷 확인해줘'); }
+  finally { adding = false; }
+  keep('visits', v);
+  if (placeOf(v)?.status !== 'visited') update(placeId, { status: 'visited' });
+  openVisit(v.id);
+}
+
+function openVisit(id){
+  flushDrafts();
+  clearTmp();
+  visitFrom = view === 'memory' ? 'memory' : 'place';
+  if (view === 'memory') memTop = $('#sheet').scrollTop;
+  activeId = courseId = null;
+  visitId = id;
+  if (!uploading) uploadErr = null;
+  drawVisit();
+  openSheet();
+  const p = placeOf(data.visits.find(v => v.id === id));
+  if (p && matchMedia('(min-width:768px)').matches) panToVisible(p.lat, p.lng); // 폰에서는 카드가 지도를 거의 가린다
+}
+
+function closeVisit(){
+  const v = data.visits.find(x => x.id === visitId);
+  if (visitFrom === 'place' && v) openDetail(v.place_id); else openMemory();
+}
+
+function drawVisit(){
+  const v = data.visits.find(x => x.id === visitId); if (!v) return;
+  const p = placeOf(v), sheet = $('#sheet'), top = sheet.scrollTop;
+  view = 'visit';
+  renderPins();
+  $('#sheetBody').onclick = null;
+  $('#sheetBody').innerHTML = `<div id="visit">
+    <button class="back" data-act="back">‹ ${visitFrom === 'place' ? '장소로' : '추억으로'}</button>
+    <div class="d-name">${esc(p?.name)}</div>
+    <div class="d-meta">${esc(p?.category)} · ${esc(p?.address)}</div>
+    <div class="v-row">
+      <input type="date" data-k="date" value="${esc(v.date)}" required aria-label="다녀온 날짜">
+      ${data.anniversaries.length ? `<select data-k="anniversary_id" aria-label="기념일">
+        <option value="">기념일 고르기</option>
+        ${data.anniversaries.map(a => `<option value="${a.id}" ${a.id === v.anniversary_id ? 'selected' : ''}>🎂 ${esc(a.name)}</option>`).join('')}</select>` : ''}
+    </div>
+    <div class="hint" id="autoHint"></div>
+    <textarea data-k="comment" placeholder="뭐 먹었어? 어땠어?" aria-label="코멘트">${esc(v.comment)}</textarea>
+    <div class="thumbs"></div>
+    <div class="err-text" role="alert"></div>
+    <button class="btn ghost wide" data-act="photo"></button>
+    <button class="btn visited wide" data-act="back">완료</button>
+    <div class="hint">쓰는 대로 저장돼</div>
+    <div class="foot"><button class="btn danger" data-act="delete">기록 삭제</button></div>
+  </div>`;
+  updateVisit();
+  sheet.scrollTop = top;
+
+  const root = $('#visit');
+  root.oninput = e => { if (e.target.dataset.k === 'comment') typeText('visits', v.id, 'comment', e.target.value); };
+  root.onchange = e => {
+    const { k } = e.target.dataset, val = e.target.value;
+    if (k === 'date' && val) update(v.id, { date: val }, 'visits');
+    if (k === 'anniversary_id') update(v.id, { anniversary_id: val || null }, 'visits');
+    updateVisit();
+  };
+  root.addEventListener('focusout', e => { // 날짜는 비울 수 없다
+    if (e.target.dataset.k === 'date' && !e.target.value) e.target.value = data.visits.find(x => x.id === v.id)?.date;
+  });
+  root.onclick = e => {
+    const img = e.target.closest('[data-photo]');
+    if (img) return openPhoto(img.dataset.photo);
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'back') closeVisit();
+    if (act === 'photo') { photoFor = v.id; $('#photoInput').click(); }
+    if (act === 'delete') removeVisit(v.id);
+  };
+}
+
+// 글 쓰는 칸은 안 건드리고 사진과 안내만 새로 그린다
+function updateVisit(){
+  const v = data.visits.find(x => x.id === visitId), root = $('#visit');
+  if (!v || !root) return;
+  const auto = data.anniversaries.filter(a => a.id !== v.anniversary_id && isAnniversary(a, v));
+  $('#autoHint').textContent = auto.length ? `🎂 ${auto.map(a => a.name).join(', ')} 날이라 기념일에도 자동으로 나와` : '';
+  root.querySelector('.thumbs').innerHTML = photosOf(v).map(thumb).join('');
+  root.querySelector('.err-text').textContent = uploadErr?.id === v.id ? uploadErr.text : '';
+  const b = root.querySelector('[data-act=photo]');
+  b.disabled = uploading > 0;
+  b.textContent = uploading ? `사진 올리는 중 (${uploading}장 남음). 닫지 말고 기다려줘` : '📷 사진 추가';
+  drawnMemory = memoryState();
+  loadPhotos();
+}
+
+async function removeVisit(id){
+  const v = data.visits.find(x => x.id === id);
+  if (uploading) return toast('사진을 올리는 중이야. 조금만 기다려줘');
+  if (!v || !confirm('이 기록을 삭제할까? 사진도 같이 지워져.')) return;
+  let photos;
+  try {
+    photos = check(await sb.from('photos').select('id').eq('visit_id', id)); // 상대가 방금 올린 사진까지
+    await write(() => Store.visits.remove(id)); // 사진 줄은 서버가 같이 지운다
+  } catch (e) { console.error(e); return toast('삭제 못 했어. 인터넷 확인해줘'); }
+  removeFiles(photos.map(p => p.id));
+  photosOf(v).forEach(p => forget('photos', p.id));
+  forget('visits', id);
+  if (visitFrom === 'place') openDetail(v.place_id); else openMemory();
+  toast('삭제했어');
+}
+
+// 코스에 담은 곳을 모두 기록으로 남긴다. 같은 날 같은 곳 기록이 있으면 건너뛴다
+async function finishCourse(id){
+  const c = data.courses.find(x => x.id === id), list = stopsOf(id), date = c.date || today();
+  if (adding || !confirm(`담은 곳 ${list.length}개를 ${dateText(date)} 추억으로 남길까?`)) return;
+  adding = true;
+  try {
+    for (const s of list) {
+      let p = data.places.find(x => x.kakao_id === s.kakao_id);
+      if (!p) {
+        p = placeRow(asResult(s), 'visited');
+        await write(() => Store.places.add(p));
+        keep('places', p);
+      } else if (p.status !== 'visited') update(p.id, { status: 'visited' });
+      if (data.visits.some(v => v.place_id === p.id && v.date === date)) continue;
+      const v = { id: uid(), place_id: p.id, date, comment: s.comment, anniversary_id: null, created_at: new Date().toISOString() };
+      await write(() => Store.visits.add(v));
+      keep('visits', v);
+    }
+  } catch (e) {
+    console.error(e);
+    refresh();
+    return toast('다 못 옮겼어. 다시 눌러줘');
+  } finally { adding = false; }
+  courseId = null;
+  memTab = 'month'; memTop = 0;
+  openMemory();
+  toast('💌 추억으로 남겼어');
+}
+
+/* ================= 추억: 사진 ================= */
+const bucket = sb.storage.from('photos');
+const removeFiles = ids => ids.length && bucket.remove(ids.flatMap(id => [`${id}.jpg`, `${id}_s.jpg`])).then(check).catch(console.error);
+
+// 사진은 비공개라서 하루만 열리는 주소를 받아서 보여준다
+const photoUrls = new Map(); // 파일 이름 -> { url, until }
+async function photoUrl(paths){
+  const need = paths.filter(p => !(photoUrls.get(p)?.until > Date.now()));
+  for (let i = 0; i < need.length; i += 100) {
+    const rows = check(await bucket.createSignedUrls(need.slice(i, i + 100), 86400));
+    rows.forEach(r => { if (r.signedUrl) photoUrls.set(r.path, { url: r.signedUrl, until: Date.now() + 80000000 }); });
+  }
+  return paths.map(p => photoUrls.get(p)?.url);
+}
+async function loadPhotos(){
+  const imgs = [...document.querySelectorAll('#sheetBody img[data-path]')];
+  if (!imgs.length) return;
+  try {
+    const urls = await photoUrl(imgs.map(i => i.dataset.path));
+    imgs.forEach((img, i) => { img.loading = 'lazy'; if (urls[i]) img.src = urls[i]; });
+  } catch (e) { console.error(e); toast('사진을 못 불러왔어'); }
+}
+
+// 긴 변을 size 이하로 줄인 JPEG. 새로 그리니까 사진에 든 위치 정보도 빠진다
+async function shrink(img, size, quality){
+  const k = Math.min(1, size / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('사진 변환 실패')), 'image/jpeg', quality));
+}
+
+async function addPhotos(id, files){
+  if (!files.length || uploading) return;
+  let unreadable = 0, failed = 0;
+  uploading = files.length; uploadErr = null;
+  updateVisit();
+  for (const f of files) {
+    const photo = { id: uid(), visit_id: id, created_at: new Date().toISOString() };
+    let img;
+    try { img = await createImageBitmap(f); } catch (e) { console.error(e); unreadable++; }
+    if (img) try {
+      const opt = { contentType: 'image/jpeg', cacheControl: '31536000' };
+      check(await bucket.upload(`${photo.id}.jpg`, await shrink(img, 1600, .82), opt));
+      check(await bucket.upload(`${photo.id}_s.jpg`, await shrink(img, 400, .75), opt));
+      await write(() => Store.photos.add(photo)); // 파일이 다 올라간 다음에만 사진으로 친다
+      keep('photos', photo);
+    } catch (e) { console.error(e); failed++; removeFiles([photo.id]); }
+    img?.close();
+    uploading--;
+    updateVisit();
+  }
+  const text = [failed && `사진 ${failed}장을 못 올렸어. 다시 골라줘.`, unreadable && `${unreadable}장은 열 수 없는 사진이야.`].filter(Boolean).join(' ');
+  if (text) { uploadErr = { id, text }; toast(text); }
+  updateVisit();
+}
+
+let photoId = null;
+async function openPhoto(id){
+  photoId = id;
+  const img = $('#viewer img');
+  img.removeAttribute('src');
+  $('#viewer').hidden = false;
+  try {
+    const [url] = await photoUrl([`${id}.jpg`]);
+    if (photoId === id && url) img.src = url;
+  } catch (e) { console.error(e); $('#viewer').hidden = true; toast('사진을 못 불러왔어'); }
+}
+async function removePhoto(){
+  const id = photoId;
+  if (!confirm('이 사진을 삭제할까?')) return;
+  try { await write(() => Store.photos.remove(id)); }
+  catch (e) { console.error(e); return toast('삭제 못 했어. 인터넷 확인해줘'); }
+  removeFiles([id]);
+  forget('photos', id);
+  $('#viewer').hidden = true;
+  updateVisit();
+}
+
+/* ================= 추억: 달별, 지역별, 기념일 ================= */
+const MEM_TABS = { month: '달별', region: '지역별', anniversary: '기념일' };
+
+// 서울 성동구, 경기 성남시 분당구처럼 구 단위로 묶는다
+function regionOf(v){
+  const [a = '', b = '', c = ''] = (placeOf(v)?.address || '').split(' ');
+  return [a, b, b.endsWith('시') && c.endsWith('구') ? c : ''].filter(Boolean).join(' ') || '주소 없음';
+}
+function groupBy(list, key){
+  const m = new Map();
+  list.forEach(x => { const k = key(x); m.has(k) ? m.get(k).push(x) : m.set(k, [x]); });
+  return [...m];
+}
+
+function openMemory(){
+  flushDrafts();
+  clearTmp();
+  activeId = visitId = null;
+  drawMemory();
+  openSheet();
+  $('#sheet').scrollTop = memTop;
+}
+
+function memoryHTML(){
+  const all = [...data.visits].sort(newest);
+  if (memTab === 'anniversary') {
+    return `<form class="v-row" id="annForm"><input id="annName" placeholder="처음 만난 날" maxlength="30" required aria-label="기념일 이름">
+        <input id="annDate" type="date" required aria-label="기념일 날짜"><button class="btn visited">추가</button></form>`
+      + ([...data.anniversaries].sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5))).map(a => {
+        const list = all.filter(v => isAnniversary(a, v));
+        return `<h3 class="group">🎂 ${esc(a.name)}</h3>
+          <div class="hint">${dateText(a.date)}부터 해마다 <button class="btn danger" data-ann="${a.id}">삭제</button></div>
+          ${list.map(v => visitCard(v, { date: true })).join('') || `<p class="hint">아직 이날 기록이 없어</p>`}`;
+      }).join('') || `<p class="hint">기념일을 추가하면 해마다 같은 날 간 곳이 모여.</p>`);
+  }
+  if (!all.length) return `<p class="hint">아직 기록이 없어. 아래 버튼을 눌러서 다녀온 곳을 찾아봐.</p>`;
+  if (memTab === 'region') return groupBy(all, regionOf).sort((a, b) => a[0].localeCompare(b[0], 'ko'))
+    .map(([name, list]) => `<h3 class="group">${esc(name)} <span class="saved-tag">${list.length}</span></h3>${list.map(v => visitCard(v, { date: true })).join('')}`).join('');
+  return groupBy(all, v => v.date.slice(0, 7)).map(([month, list]) => `<h3 class="group">${+month.slice(0, 4)}년 ${+month.slice(5)}월</h3>`
+    + groupBy(list, v => v.date).map(([d, day]) => `<div class="day">${dateText(d).split('년 ')[1]}</div>${day.map(v => visitCard(v)).join('')}`).join('')).join('');
+}
+
+function drawMemory(){
+  const sheet = $('#sheet'), top = sheet.scrollTop;
+  view = 'memory';
+  drawnMemory = memoryState();
+  renderPins();
+  $('#sheetBody').innerHTML = `<h3>우리 추억</h3>
+    <div class="seg tabs">${Object.entries(MEM_TABS).map(([k, t]) => `<button data-tab="${k}" class="${k === memTab ? 'on' : ''}">${t}</button>`).join('')}</div>
+    ${memoryHTML()}
+    ${memTab === 'anniversary' ? '' : `<button class="btn visited wide" id="findPlace">+ 기록 남기기</button>`}`;
+  sheet.scrollTop = top;
+  loadPhotos();
+  $('#sheetBody').onclick = e => {
+    const tab = e.target.closest('[data-tab]'), v = e.target.closest('[data-visit]'), ann = e.target.closest('[data-ann]');
+    if (tab) { memTab = tab.dataset.tab; drawMemory(); sheet.scrollTop = 0; }
+    else if (v) openVisit(v.dataset.visit);
+    else if (ann) removeAnniversary(ann.dataset.ann);
+    else if (e.target.closest('#findPlace')) { closeSheet(); $('#q').value = ''; $('#q').focus(); toast('다녀온 곳을 검색해줘'); }
+  };
+  if (memTab === 'anniversary') $('#annForm').onsubmit = e => { e.preventDefault(); addAnniversary($('#annName').value.trim(), $('#annDate').value); };
+}
+
+async function addAnniversary(name, date){
+  if (adding || !name || !date) return;
+  const a = { id: uid(), name, date, created_at: new Date().toISOString() };
+  adding = true;
+  try { await write(() => Store.anniversaries.add(a)); }
+  catch (e) { console.error(e); return toast('추가 못 했어. 인터넷 확인해줘'); }
+  finally { adding = false; }
+  keep('anniversaries', a);
+  if (view === 'memory') drawMemory();
+}
+async function removeAnniversary(id){
+  const a = data.anniversaries.find(x => x.id === id);
+  if (!a || !confirm(`'${a.name}' 기념일을 삭제할까? 기록은 그대로 남아.`)) return;
+  try { await write(() => Store.anniversaries.remove(id)); }
+  catch (e) { console.error(e); return toast('삭제 못 했어. 인터넷 확인해줘'); }
+  forget('anniversaries', id);
+  [data, confirmed].forEach(d => d.visits.forEach(v => { if (v.anniversary_id === id) v.anniversary_id = null; })); // 서버도 똑같이 비운다
+  if (view === 'memory') drawMemory();
 }
 
 /* ================= 시트/토스트 ================= */

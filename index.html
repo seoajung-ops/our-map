@@ -255,13 +255,29 @@ function renderPins(){
   updateCounts();
 }
 
+// 검색창과 카드가 가리는 만큼을 뺀 여백 (카드는 PC에서 왼쪽, 폰에서 아래를 가린다)
+function mapPad(){
+  const sheet = $('#sheet'), pad = { top: 170, right: 40, bottom: 60, left: 40 };
+  if (sheet.classList.contains('hidden')) return pad;
+  if (matchMedia('(min-width:768px)').matches) pad.left += sheet.offsetLeft + sheet.offsetWidth;
+  else pad.bottom = sheet.offsetHeight + 20;
+  return pad;
+}
+function fitBounds(b){ const p = mapPad(); map.setBounds(b, p.top, p.right, p.bottom, p.left); }
+// 장소가 가려지지 않은 부분의 가운데에 오게 움직인다
+function panToVisible(lat, lng){
+  const p = mapPad(), proj = map.getProjection();
+  const pt = proj.containerPointFromCoords(new kakao.maps.LatLng(lat, lng));
+  map.panTo(proj.coordsFromContainerPoint(new kakao.maps.Point(pt.x - (p.left - p.right) / 2, pt.y - (p.top - p.bottom) / 2)));
+}
+
 function fitToPlaces(){
   const list = visiblePlaces();
   if (!list.length) return;
-  if (list.length === 1) { map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng)); map.setLevel(4); return; }
+  if (list.length === 1) { map.setLevel(4); map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng)); panToVisible(list[0].lat, list[0].lng); return; }
   const b = new kakao.maps.LatLngBounds();
   list.forEach(p => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
-  map.setBounds(b, 120, 40, 60, 40);
+  fitBounds(b);
 }
 
 function updateCounts(){
@@ -297,7 +313,6 @@ function showResults(data, q){
     tmpOverlays.push(ov);
     bounds.extend(new kakao.maps.LatLng(d.y, d.x));
   });
-  map.setBounds(bounds, 120, 40, 60, 40);
 
   $('#sheetBody').innerHTML = `<h3>"${esc(q)}" 검색 결과 ${data.length}개</h3>` + data.map((d, i) => {
     const saved = places.find(p => p.kakao_id === d.id);
@@ -318,11 +333,12 @@ function showResults(data, q){
     if (r) focusResult(+r.dataset.i);
   };
   openSheet();
+  fitBounds(bounds);
 }
 
 function focusResult(i){
   const d = lastResults[i];
-  map.panTo(new kakao.maps.LatLng(d.y, d.x));
+  panToVisible(d.y, d.x);
   tmpOverlays.forEach((o, j) => o.getContent().classList.toggle('sel', j === i));
   document.querySelectorAll('.result').forEach(r => r.style.background = +r.dataset.i === i ? '#fafafa' : '');
 }
@@ -484,7 +500,6 @@ function openDetail(id){
   clearTmp();
   activeId = id;
   renderPins();
-  map.panTo(new kakao.maps.LatLng(p.lat, p.lng));
 
   const h = p.hours || { open: '', close: '', closed: [] };
   $('#sheetBody').innerHTML = `
@@ -547,6 +562,7 @@ function openDetail(id){
   $('#sheetBody').onclick = null;
 
   openSheet();
+  panToVisible(p.lat, p.lng);
 }
 
 /* ================= 시트/토스트 ================= */

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>우리 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  :root{
+    --pink:#ff6f91; --pink-soft:#ffe3ea; --yellow:#ffb703; --yellow-soft:#fff3cf;
+    --ink:#2b2b33; --sub:#8a8a96; --line:#eee; --bg:#fff; --green:#2bb673; --red:#e5484d;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;font-family:Pretendard,-apple-system,sans-serif;color:var(--ink);overflow:hidden}
+  #map{position:fixed;inset:0}
+
+  /* 상단 */
+  .top{position:fixed;top:0;left:0;right:0;z-index:10;padding:calc(env(safe-area-inset-top) + 12px) 12px 8px;
+       background:linear-gradient(#fff 70%,rgba(255,255,255,0));pointer-events:none}
+  .top > *{pointer-events:auto}
+  .search{display:flex;gap:6px;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.1);padding:6px}
+  .search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;padding:8px 10px;background:transparent}
+  .search button{border:0;background:var(--pink);color:#fff;font:inherit;font-weight:700;border-radius:10px;padding:0 16px;cursor:pointer}
+  .chips{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+  .chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;
+                white-space:nowrap;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .chips span{opacity:.6;margin-left:2px}
+
+  /* 핀 */
+  .pin{position:relative;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer}
+  .pin .dot{width:36px;height:36px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;
+            box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid #fff}
+  .pin .dot b{transform:rotate(45deg);font-size:17px}
+  .pin.visited .dot{background:var(--pink)}
+  .pin.wish .dot{background:var(--yellow)}
+  .pin .label{margin-top:4px;background:#fff;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:600;
+              box-shadow:0 1px 4px rgba(0,0,0,.15);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+  .pin.active .dot{outline:3px solid var(--ink)}
+  .tmp-pin{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer}
+  .tmp-pin.sel{background:var(--pink);width:18px;height:18px}
+
+  /* 하단 시트 */
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-radius:20px 20px 0 0;
+         box-shadow:0 -4px 20px rgba(0,0,0,.12);max-height:62vh;overflow-y:auto;
+         padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);transition:transform .25s}
+  .sheet.hidden{transform:translateY(110%)}
+  .handle{width:40px;height:4px;border-radius:4px;background:#ddd;margin:0 auto 10px}
+  .close{position:absolute;top:10px;right:12px;border:0;background:#f3f3f5;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px}
+  @media (min-width:768px){
+    .top{width:400px;right:auto}
+    .sheet{left:12px;right:auto;bottom:12px;width:376px;border-radius:20px;max-height:calc(100vh - 150px)}
+    .sheet.hidden{transform:translateX(-120%)}
+  }
+
+  /* 검색 결과 */
+  .sheet h3{font-size:15px;color:var(--sub);font-weight:600;margin-bottom:6px}
+  .result{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .result:last-child{border-bottom:0}
+  .result .name{font-weight:700;font-size:16px}
+  .result .meta{font-size:13px;color:var(--sub);margin-top:2px}
+  .result .acts{display:flex;gap:6px;margin-top:8px}
+  .btn{border:0;border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;
+       display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  .btn.wish{background:var(--yellow-soft);color:#9a6a00}
+  .btn.visited{background:var(--pink-soft);color:#c2385c}
+  .btn.naver{background:#03c75a;color:#fff}
+  .btn.ghost{background:#f3f3f5;color:var(--ink)}
+  .btn.danger{background:none;color:var(--red);font-weight:500}
+  .saved-tag{font-size:12px;color:var(--sub)}
+
+  /* 상세 */
+  .d-head{padding-right:36px}
+  .d-name{font-size:21px;font-weight:800}
+  .d-meta{font-size:13px;color:var(--sub);margin-top:4px;line-height:1.5}
+  .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px;margin-top:8px}
+  .badge.open{background:#e3f7ed;color:var(--green)}
+  .badge.closed{background:#fde8e8;color:var(--red)}
+  .badge.unknown{background:#f3f3f5;color:var(--sub)}
+  .seg{display:flex;background:#f3f3f5;border-radius:12px;padding:4px;margin:14px 0}
+  .seg button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:var(--sub)}
+  .seg button.on.visited{background:#fff;color:#c2385c;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .seg button.on.wish{background:#fff;color:#9a6a00;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .field{margin-top:14px}
+  .field label.t{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+  .hours{display:flex;align-items:center;gap:6px}
+  .hours input{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:15px}
+  .days{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .days label{cursor:pointer}
+  .days input{display:none}
+  .days span{display:inline-block;width:34px;height:34px;line-height:34px;text-align:center;border-radius:50%;background:#f3f3f5;font-size:13px;font-weight:600}
+  .days input:checked + span{background:var(--red);color:#fff}
+  .hint{font-size:12px;color:var(--sub);margin-top:6px}
+  textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;resize:vertical;min-height:70px}
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+  .foot{text-align:center;margin-top:12px}
+
+  #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;
+         padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;transition:transform .25s;pointer-events:none}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  .setup{position:fixed;inset:0;display:grid;place-items:center;background:#fff;z-index:100;padding:24px;text-align:center;line-height:1.7}
+  .login{display:flex;flex-direction:column;gap:10px;width:min(300px,100%)}
+  .login input{border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;font-size:16px;text-align:center}
+  .login .err{color:var(--red);font-size:14px;min-height:24px}
+  .setup code{background:#f3f3f5;padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header class="top">
+  <form id="searchForm" class="search">
+    <input id="q" type="search" placeholder="장소 검색 (예: 성수 카페)" autocomplete="off" enterkeyhint="search">
+    <button type="submit">검색</button>
+  </form>
+  <nav class="chips" id="filters">
+    <button data-f="all" class="on">전체 <span id="cAll">0</span></button>
+    <button data-f="visited">💗 갔던 곳 <span id="cVisited">0</span></button>
+    <button data-f="wish">⭐ 가고 싶은 곳 <span id="cWish">0</span></button>
+  </nav>
+</header>
+
+<section id="sheet" class="sheet hidden">
+  <div class="handle"></div>
+  <button class="close" id="sheetClose" aria-label="닫기">✕</button>
+  <div id="sheetBody"></div>
+</section>
+<div id="toast"></div>
+
+<script>
+  // ▼▼ 카카오 디벨로퍼스에서 받은 JavaScript 키를 넣어줘 ▼▼
+  const KAKAO_APP_KEY = '8996c1ff959a015b920582724f04facc';
+
+  // Supabase 공개용 키. 공개돼도 괜찮다 (데이터는 로그인해야 열린다). secret 키는 절대 넣지 말 것
+  const SUPABASE_URL = 'https://eyzqfcolzqgimxsfhfgg.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_5OeTPJNZ2eMnF9VkECWHSQ_WIKQlzYD';
+  const SHARED_EMAIL = 'us@example.com'; // 둘이 같이 쓰는 계정. 화면에서는 비밀번호만 묻는다
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
+        integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+
+<script>
+/* ================= 저장소 (Supabase) ================= */
+// keepalive: 화면을 닫는 순간에 보낸 저장도 끝까지 전송되게 한다
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: (url, opt) => fetch(url, { ...opt, keepalive: true }) }
+});
+const check = ({ data, error }) => { if (error) throw error; return data; };
+const Store = {
+  async load(){ return check(await sb.from('places').select('*').order('created_at')); },
+  async add(place){ check(await sb.from('places').insert(place)); },
+  async update(id, patch){
+    const rows = check(await sb.from('places').update(patch).eq('id', id).select('id'));
+    if (!rows.length) throw new Error('이미 삭제된 곳');
+  },
+  async remove(id){ check(await sb.from('places').delete().eq('id', id)); }
+};
+
+/* ================= 상태 ================= */
+let map, ps;
+let places = [];        // 화면에 보이는 목록
+let confirmed = [];     // 서버에 저장된 게 확인된 목록 (저장 실패하면 이걸로 되돌린다)
+let memoDraft = null;   // 아직 안 보낸 메모 { id, memo }
+let filter = 'all';
+let overlays = {};      // id -> CustomOverlay
+let tmpOverlays = [];   // 검색 결과 임시 핀
+let activeId = null;
+
+const DAYS = ['일','월','화','수','목','금','토'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+/* ================= 로그인 ================= */
+(async function start(){
+  const { data } = await sb.auth.getSession();
+  if (data.session) loadKakao(); else showLogin();
+})();
+sb.auth.onAuthStateChange(e => { if (e === 'SIGNED_OUT') location.reload(); });
+
+function showLogin(){
+  const d = document.createElement('div');
+  d.className = 'setup';
+  d.innerHTML = `<form class="login"><h2>🗺️ 우리 지도</h2>
+    <input type="password" placeholder="우리 비밀번호" aria-label="우리 비밀번호" autocomplete="current-password" required>
+    <button class="btn visited">들어가기</button><p class="err" role="alert"></p></form>`;
+  document.body.appendChild(d);
+  const form = d.querySelector('form'), btn = d.querySelector('button'), err = d.querySelector('.err');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    btn.disabled = true; err.textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: SHARED_EMAIL, password: d.querySelector('input').value });
+    btn.disabled = false;
+    if (error) { err.textContent = error.code === 'invalid_credentials' ? '비밀번호가 틀렸어' : `로그인 못 했어: ${error.message}`; return; }
+    d.remove();
+    loadKakao();
+  });
+}
+
+/* ================= SDK 로드 ================= */
+function loadKakao(){
+  if (!KAKAO_APP_KEY || KAKAO_APP_KEY.startsWith('YOUR_')) return showSetup();
+  const s = document.createElement('script');
+  s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_APP_KEY}&libraries=services&autoload=false`;
+  s.onload = () => kakao.maps.load(init);
+  s.onerror = showSetup;
+  document.head.appendChild(s);
+}
+
+function showSetup(){
+  const d = document.createElement('div');
+  d.className = 'setup';
+  d.innerHTML = `<div><h2>🗺️ 카카오맵 키가 필요해</h2>
+    <p>index.html 안의 <code>KAKAO_APP_KEY</code>에<br>카카오 디벨로퍼스 JavaScript 키를 넣어줘.</p></div>`;
+  document.body.appendChild(d);
+}
+
+/* ================= 초기화 ================= */
+function init(){
+  map = new kakao.maps.Map($('#map'), {
+    center: new kakao.maps.LatLng(37.5446, 127.0560), // 기본: 성수
+    level: 6
+  });
+  ps = new kakao.maps.services.Places();
+
+  refresh().then(fitToPlaces);
+  // 화면을 떠날 땐 쓰던 메모를 저장하고, 돌아오면 상대가 바꾼 걸 받아온다
+  document.addEventListener('visibilitychange', () => { document.hidden ? flushMemo() : refresh(); });
+
+  $('#searchForm').addEventListener('submit', e => { e.preventDefault(); search($('#q').value.trim()); $('#q').blur(); });
+  $('#sheetClose').addEventListener('click', closeSheet);
+  $('#filters').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    filter = b.dataset.f;
+    document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b));
+    renderPins(); fitToPlaces();
+  });
+}
+
+/* ================= 핀 ================= */
+function visiblePlaces(){ return filter === 'all' ? places : places.filter(p => p.status === filter); }
+
+function renderPins(){
+  Object.values(overlays).forEach(o => o.setMap(null));
+  overlays = {};
+  visiblePlaces().forEach(p => {
+    const el = document.createElement('div');
+    el.className = `pin ${p.status}${p.id === activeId ? ' active' : ''}`;
+    el.innerHTML = `<div class="dot"><b>${p.status === 'visited' ? '💗' : '⭐'}</b></div><div class="label">${esc(p.name)}</div>`;
+    el.addEventListener('click', () => openDetail(p.id));
+    const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(p.lat, p.lng), content: el, yAnchor: 0.5, zIndex: 3 });
+    ov.setMap(map);
+    overlays[p.id] = ov;
+  });
+  updateCounts();
+}
+
+function fitToPlaces(){
+  const list = visiblePlaces();
+  if (!list.length) return;
+  if (list.length === 1) { map.setCenter(new kakao.maps.LatLng(list[0].lat, list[0].lng)); map.setLevel(4); return; }
+  const b = new kakao.maps.LatLngBounds();
+  list.forEach(p => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+  map.setBounds(b, 120, 40, 60, 40);
+}
+
+function updateCounts(){
+  $('#cAll').textContent = places.length;
+  $('#cVisited').textContent = places.filter(p => p.status === 'visited').length;
+  $('#cWish').textContent = places.filter(p => p.status === 'wish').length;
+}
+
+function clearTmp(){ tmpOverlays.forEach(o => o.setMap(null)); tmpOverlays = []; }
+
+/* ================= 검색 ================= */
+let lastResults = [];
+function search(q){
+  if (!q) return;
+  ps.keywordSearch(q, (data, status) => {
+    if (status === kakao.maps.services.Status.ZERO_RESULT) return toast('검색 결과가 없어');
+    if (status !== kakao.maps.services.Status.OK) return toast('검색 중 오류가 났어');
+    lastResults = data;
+    showResults(data, q);
+  }, { size: 15 });
+}
+
+function showResults(data, q){
+  clearTmp();
+  activeId = null;
+  const bounds = new kakao.maps.LatLngBounds();
+  data.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'tmp-pin';
+    el.addEventListener('click', () => focusResult(i));
+    const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(d.y, d.x), content: el, zIndex: 2 });
+    ov.setMap(map);
+    tmpOverlays.push(ov);
+    bounds.extend(new kakao.maps.LatLng(d.y, d.x));
+  });
+  map.setBounds(bounds, 120, 40, 60, 40);
+
+  $('#sheetBody').innerHTML = `<h3>"${esc(q)}" 검색 결과 ${data.length}개</h3>` + data.map((d, i) => {
+    const saved = places.find(p => p.kakao_id === d.id);
+    return `<div class="result" data-i="${i}">
+      <div class="name">${esc(d.place_name)}</div>
+      <div class="meta">${esc(shortCat(d))} · ${esc(d.road_address_name || d.address_name)}</div>
+      <div class="acts">${saved
+        ? `<span class="saved-tag">${saved.status === 'visited' ? '💗 갔던 곳' : '⭐ 가고 싶은 곳'}에 저장됨</span>`
+        : `<button class="btn wish" data-add="wish" data-i="${i}">⭐ 가고 싶어</button>
+           <button class="btn visited" data-add="visited" data-i="${i}">💗 갔어</button>`}
+      </div></div>`;
+  }).join('');
+
+  $('#sheetBody').onclick = e => {
+    const add = e.target.closest('[data-add]');
+    if (add) { e.stopPropagation(); return addPlace(lastResults[+add.dataset.i], add.dataset.add); }
+    const r = e.target.closest('.result');
+    if (r) focusResult(+r.dataset.i);
+  };
+  openSheet();
+}
+
+function focusResult(i){
+  const d = lastResults[i];
+  map.panTo(new kakao.maps.LatLng(d.y, d.x));
+  tmpOverlays.forEach((o, j) => o.getContent().classList.toggle('sel', j === i));
+  document.querySelectorAll('.result').forEach(r => r.style.background = +r.dataset.i === i ? '#fafafa' : '');
+}
+
+function shortCat(d){
+  if (d.category_group_name) return d.category_group_name;
+  const parts = (d.category_name || '').split('>');
+  return parts[parts.length - 1].trim() || '장소';
+}
+
+/* ================= 서버와 맞추기 ================= */
+let queue = Promise.resolve(); // 저장은 한 줄로 세워서 순서대로 보낸다
+let writeSeq = 0;
+function write(job){
+  writeSeq++;
+  const r = queue.then(job);
+  queue = r.catch(() => {});
+  return r;
+}
+
+// 서버 목록으로 화면을 바꾼다. 아직 안 보낸 메모는 지킨다
+function showConfirmed(){
+  places = structuredClone(confirmed);
+  if (memoDraft) {
+    const p = places.find(x => x.id === memoDraft.id);
+    if (p) p.memo = memoDraft.memo; else memoDraft = null;
+  }
+  renderPins();
+  if (activeId && !places.some(p => p.id === activeId)) { closeSheet(); toast('방금 삭제된 곳이야'); }
+}
+
+async function refresh(){
+  await flushMemo();
+  try {
+    let list, seq;
+    do { // 받아오는 사이에 내가 또 저장했으면 다시 받는다
+      await queue;
+      seq = writeSeq;
+      list = await Store.load();
+    } while (seq !== writeSeq);
+    confirmed = list;
+    const card = () => JSON.stringify(places.find(p => p.id === activeId));
+    const before = card();
+    showConfirmed();
+    // 열어둔 카드를 상대가 바꿨으면 새로 그린다. 글을 쓰는 중이면 방해하지 않는다
+    if (activeId && card() !== before && !document.activeElement.matches('#memo, .hours input')) openDetail(activeId);
+  } catch (e) { console.error(e); toast('목록을 못 불러왔어. 인터넷 확인해줘'); }
+}
+
+let memoT;
+async function flushMemo(){
+  clearTimeout(memoT);
+  if (!memoDraft) return;
+  const draft = memoDraft;
+  memoDraft = null;
+  try {
+    await write(() => Store.update(draft.id, { memo: draft.memo }));
+    const c = confirmed.find(x => x.id === draft.id);
+    if (c) c.memo = draft.memo;
+  } catch (e) {
+    console.error(e);
+    if (!memoDraft) memoDraft = draft; // 안 버리고 다음에 다시 보낸다
+    toast('메모를 아직 저장 못 했어');
+  }
+}
+
+/* ================= 저장/수정/삭제 ================= */
+let adding = false;
+async function addPlace(d, status){
+  if (adding) return;
+  if (places.some(p => p.kakao_id === d.id)) return toast('이미 저장된 곳이야');
+  const p = {
+    id: uid(),
+    kakao_id: d.id,
+    name: d.place_name,
+    category: shortCat(d),
+    address: d.road_address_name || d.address_name,
+    phone: d.phone || '',
+    kakao_url: d.place_url,
+    lat: +d.y, lng: +d.x,
+    status,
+    hours: { open: '', close: '', closed: [] },
+    memo: '',
+    created_at: new Date().toISOString()
+  };
+  adding = true;
+  try { await write(() => Store.add(p)); }
+  catch (e) {
+    console.error(e);
+    if (e.code === '23505') { await refresh(); return toast('이미 저장된 곳이야'); } // 상대가 먼저 저장함
+    return toast('저장 못 했어. 인터넷 확인해줘');
+  }
+  finally { adding = false; }
+  if (!places.some(x => x.id === p.id)) { places.push(p); confirmed.push(structuredClone(p)); }
+  clearTmp();
+  if (filter !== 'all' && filter !== status) { filter = 'all'; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x.dataset.f === 'all')); }
+  toast(status === 'visited' ? '💗 갔던 곳에 추가했어' : '⭐ 가고 싶은 곳에 추가했어');
+  openDetail(p.id);
+}
+
+function update(id, patch){
+  const p = places.find(x => x.id === id); if (!p) return;
+  Object.assign(p, patch);
+  write(() => Store.update(id, patch)).then(() => {
+    const c = confirmed.find(x => x.id === id);
+    if (c) Object.assign(c, patch);
+  }).catch(async e => {
+    console.error(e);
+    showConfirmed();
+    await refresh();
+    if (activeId === id) openDetail(id);
+    toast('저장 못 했어. 다시 해줘');
+  });
+}
+
+async function removePlace(id){
+  const p = places.find(x => x.id === id);
+  if (!p || !confirm(`'${p.name}' 삭제할까?`)) return;
+  try { await write(() => Store.remove(id)); }
+  catch (e) { console.error(e); return toast('삭제 못 했어. 인터넷 확인해줘'); }
+  if (memoDraft?.id === id) memoDraft = null;
+  places = places.filter(x => x.id !== id);
+  confirmed = confirmed.filter(x => x.id !== id);
+  activeId = null;
+  renderPins();
+  closeSheet();
+  toast('삭제했어');
+}
+
+/* ================= 영업 여부 ================= */
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+function openState(h){
+  if (!h || !h.open || !h.close) return null;
+  const now = new Date(), day = now.getDay(), cur = now.getHours() * 60 + now.getMinutes();
+  const o = toMin(h.open), c = toMin(h.close), closed = h.closed || [];
+  if (o === c) return !closed.includes(day);                 // 24시간
+  if (c > o) return !closed.includes(day) && cur >= o && cur < c;
+  // 자정 넘어가는 영업 (예: 18:00 ~ 02:00)
+  if (cur >= o) return !closed.includes(day);
+  if (cur < c) return !closed.includes((day + 6) % 7);
+  return false;
+}
+function badgeHTML(p){
+  const s = openState(p.hours);
+  if (s === null) return `<span class="badge unknown">영업시간 미입력</span>`;
+  return s ? `<span class="badge open">● 지금 영업 중</span>` : `<span class="badge closed">● 지금 영업 안 함</span>`;
+}
+
+/* ================= 네이버 링크 ================= */
+function naverUrl(p){
+  const region = (p.address || '').split(' ').slice(0, 2).join(' ');
+  return `https://map.naver.com/p/search/${encodeURIComponent(`${p.name} ${region}`.trim())}`;
+}
+
+/* ================= 상세 카드 ================= */
+function openDetail(id){
+  const p = places.find(x => x.id === id); if (!p) return;
+  if (memoDraft && memoDraft.id !== id) flushMemo();
+  clearTmp();
+  activeId = id;
+  renderPins();
+  map.panTo(new kakao.maps.LatLng(p.lat, p.lng));
+
+  const h = p.hours || { open: '', close: '', closed: [] };
+  $('#sheetBody').innerHTML = `
+    <div class="d-head">
+      <div class="d-name">${esc(p.name)}</div>
+      <div class="d-meta">${esc(p.category)} · ${esc(p.address)}${p.phone ? `<br>📞 ${esc(p.phone)}` : ''}</div>
+      <div id="badge">${badgeHTML(p)}</div>
+    </div>
+
+    <div class="seg" id="seg">
+      <button data-s="wish" class="wish ${p.status === 'wish' ? 'on' : ''}">⭐ 가고 싶은 곳</button>
+      <button data-s="visited" class="visited ${p.status === 'visited' ? 'on' : ''}">💗 갔던 곳</button>
+    </div>
+
+    <div class="field">
+      <label class="t">🕐 영업시간</label>
+      <div class="hours">
+        <input type="time" id="hOpen" value="${esc(h.open)}"> ~ <input type="time" id="hClose" value="${esc(h.close)}">
+      </div>
+      <div class="days" id="days">
+        ${DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${h.closed?.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}
+      </div>
+      <div class="hint">빨간 요일 = 휴무일 · 자정 넘는 곳은 마감을 02:00처럼 입력</div>
+    </div>
+
+    <div class="field">
+      <label class="t">📝 메모</label>
+      <textarea id="memo" placeholder="시그니처 메뉴, 웨이팅 팁 같은 거">${esc(p.memo)}</textarea>
+    </div>
+
+    <div class="links">
+      <a class="btn naver" href="${naverUrl(p)}" target="_blank" rel="noopener">N 네이버 리뷰</a>
+      <a class="btn ghost" href="${esc(p.kakao_url)}" target="_blank" rel="noopener">카카오맵</a>
+    </div>
+    <div class="foot"><button class="btn danger" id="del">삭제</button></div>
+  `;
+
+  $('#seg').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    update(id, { status: b.dataset.s });
+    document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b));
+    renderPins();
+  };
+  const saveHours = () => {
+    const closed = [...document.querySelectorAll('#days input:checked')].map(x => +x.value);
+    update(id, { hours: { open: $('#hOpen').value, close: $('#hClose').value, closed } });
+    $('#badge').innerHTML = badgeHTML(places.find(x => x.id === id));
+  };
+  $('#hOpen').onchange = saveHours;
+  $('#hClose').onchange = saveHours;
+  $('#days').onchange = saveHours;
+  $('#memo').oninput = e => {
+    memoDraft = { id, memo: e.target.value };
+    const cur = places.find(x => x.id === id);
+    if (cur) cur.memo = e.target.value;
+    clearTimeout(memoT);
+    memoT = setTimeout(flushMemo, 600); // 글자마다 보내지 않고 잠깐 멈추면 보낸다
+  };
+  $('#del').onclick = () => removePlace(id);
+  $('#sheetBody').onclick = null;
+
+  openSheet();
+}
+
+/* ================= 시트/토스트 ================= */
+function openSheet(){ $('#sheet').classList.remove('hidden'); $('#sheet').scrollTop = 0; }
+function closeSheet(){
+  $('#sheet').classList.add('hidden');
+  flushMemo();
+  clearTmp();
+  if (activeId) { activeId = null; renderPins(); }
+}
+let toastT;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
+}
+</script>
+</body>
+</html>

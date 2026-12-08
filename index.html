@@ -255,6 +255,7 @@ const drafts = new Map();                               // 아직 안 보낸 글
 let filter = 'all';
 let overlays = {};      // id -> CustomOverlay
 let tmpOverlays = [];   // 검색 결과 임시 핀
+let infoPin = null;     // 정보를 보고 있는 곳의 핀
 let activeId = null;
 let courseId = null;    // 보고 있는 코스
 let view = null;        // 카드에 뜬 화면: 'list' | 'course' | 'pick'(다음 장소 고르기) | 'memory' | 'visit'
@@ -329,6 +330,19 @@ function init(){
     if (!drafts.size) location.reload(); // 못 보낸 글이 있으면 날아가지 않게 그대로 둔다
   });
   $('#sheetClose').addEventListener('click', closeSheet);
+  // 카카오 지도는 눌러도 입력칸에서 커서가 안 빠져서, 폰이 터치할 때마다 키보드를 다시 올린다. 직접 빼준다
+  let skipTap = false;
+  document.addEventListener('pointerdown', e => {
+    const el = document.activeElement;
+    skipTap = !!e.target.closest('.pin, .tmp-pin'); // 핀을 눌러도 지도까지 눌린 걸로 온다
+    if (!e.target.closest('#map') || !el.matches('input, textarea, select')) return;
+    skipTap ||= visualViewport.height < innerHeight - 150; // 키보드가 떠 있으면 이번 터치는 키보드만 닫는다
+    el.blur();
+  }, true);
+  // 두 번 눌러 확대하거나 지도를 움직이는 중이면 가게를 찾지 않는다
+  let tapT;
+  kakao.maps.event.addListener(map, 'click', e => { clearTimeout(tapT); if (!skipTap) tapT = setTimeout(() => tapMap(e.latLng), 250); });
+  ['dblclick', 'dragstart', 'zoom_start'].forEach(n => kakao.maps.event.addListener(map, n, () => clearTimeout(tapT)));
   $('#photoInput').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addPhotos(photoFor, files); });
   $('#receiptInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openCrop(f); });
   $('#viewerClose').addEventListener('click', () => { $('#viewer').hidden = true; });
@@ -402,10 +416,14 @@ function updateChips(){
   $('#q').placeholder = courseId ? '코스에 담을 장소 검색' : '장소 검색 (예: 성수 카페)';
 }
 
-function clearTmp(){ tmpOverlays.forEach(o => o.setMap(null)); tmpOverlays = []; }
+function clearTmp(){
+  tmpOverlays.forEach(o => o.setMap(null)); tmpOverlays = [];
+  infoPin?.setMap(null); infoPin = null;
+  resultsTitle = null;
+}
 
 /* ================= 검색 ================= */
-let lastResults = [];
+let lastResults = [], resultsTitle = null, resultsTop = 0; // 정보를 보다가 돌아갈 검색 결과의 제목과 스크롤 위치
 function search(q){
   if (!q) return;
   ps.keywordSearch(q, (data, status) => {
@@ -419,6 +437,8 @@ function showResults(list, title){
   flushDrafts();
   clearTmp();
   lastResults = list;
+  resultsTitle = title;
+  resultsTop = 0;
   activeId = null;
   view = courseId ? 'pick' : null;
   updateChips();
@@ -427,7 +447,7 @@ function showResults(list, title){
   list.forEach((d, i) => {
     const el = document.createElement('div');
     el.className = 'tmp-pin';
-    el.addEventListener('click', () => focusResult(i));
+    el.addEventListener('click', () => openInfo(d));
     const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(d.y, d.x), content: el, zIndex: 2 });
     ov.setMap(map);
     tmpOverlays.push(ov);
@@ -454,18 +474,86 @@ function showResults(list, title){
     const add = e.target.closest('[data-add]');
     if (add) { e.stopPropagation(); return addPlace(lastResults[+add.dataset.i], add.dataset.add); }
     const r = e.target.closest('.result');
-    if (r) focusResult(+r.dataset.i);
+    if (r) { resultsTop = $('#sheet').scrollTop; openInfo(lastResults[+r.dataset.i]); }
   };
   openSheet();
   fitBounds(bounds);
 }
 
-function focusResult(i){
-  const d = lastResults[i];
+/* ================= 장소 정보 ================= */
+// 검색 결과나 지도에서 누른 곳의 정보. others는 지도에서 눌렀을 때 그 근처의 다른 곳
+function openInfo(d, others = []){
+  flushDrafts();
+  if (!resultsTitle) clearTmp();
+  infoPin?.setMap(null);
+  activeId = null;
+  view = courseId ? 'pick' : null;
+  renderPins();
+  const el = document.createElement('div');
+  el.className = 'tmp-pin sel';
+  infoPin = new kakao.maps.CustomOverlay({ map, position: new kakao.maps.LatLng(d.y, d.x), content: el, zIndex: 4 });
+
+  const saved = data.places.find(p => p.kakao_id === d.id);
+  const address = d.road_address_name || d.address_name || '';
+  $('#sheetBody').innerHTML = `
+    ${resultsTitle ? `<button class="back" data-to="results">‹ 검색 결과</button>` : courseId ? `<button class="back" data-to="course">‹ 코스로</button>` : ''}
+    <div class="d-head">
+      <div class="d-name">${esc(d.place_name)}</div>
+      <div class="d-meta">${esc(d.category_name || shortCat(d))}<br>${esc(address)}${d.phone ? `<br>📞 <a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>` : ''}</div>
+    </div>
+    <div class="links">
+      ${courseId ? `<button class="btn visited" data-to="stop" style="grid-column:1/-1">+ 코스에 담기</button>` : saved
+        ? `<button class="btn visited" data-to="saved" style="grid-column:1/-1">${saved.status === 'visited' ? '💗 갔던 곳' : '⭐ 가고 싶은 곳'}에 저장됨 · 열기</button>`
+        : `<button class="btn wish" data-to="wish">⭐ 가고 싶어</button><button class="btn visited" data-to="visited">💗 갔어</button>`}
+      <a class="btn naver" href="${naverUrl({ name: d.place_name, address })}" target="_blank" rel="noopener">N 네이버 리뷰</a>
+      <a class="btn ghost" href="${esc(d.place_url)}" target="_blank" rel="noopener">사진·영업시간</a>
+    </div>
+    ${others.length ? `<div class="field"><label class="t">여기가 아니야? 근처 다른 곳</label><div class="near">
+      ${others.map((o, i) => `<button class="btn ghost" data-other="${i}">${esc(o.place_name)}</button>`).join('')}</div></div>` : ''}`;
+  $('#sheetBody').onclick = e => {
+    const b = e.target.closest('[data-to], [data-other]'); if (!b) return;
+    if (b.dataset.other) { const o = others[+b.dataset.other]; return openInfo(o, [d, ...others.filter(x => x !== o)]); }
+    const to = b.dataset.to;
+    if (to === 'results') { const top = resultsTop; showResults(lastResults, resultsTitle); $('#sheet').scrollTop = top; }
+    else if (to === 'course') openCourse(courseId);
+    else if (to === 'stop') addStop(d);
+    else if (to === 'saved') openDetail(saved.id);
+    else addPlace(d, to);
+  };
+  openSheet();
   panToVisible(d.y, d.x);
-  tmpOverlays.forEach((o, j) => o.getContent().classList.toggle('sel', j === i));
-  document.querySelectorAll('.result').forEach(r => r.style.background = +r.dataset.i === i ? '#fafafa' : '');
 }
+
+// 카카오는 지도에 그려진 가게를 눌렀는지 알려주지 않는다. 누른 자리 근처를 검색해서 가까운 순서로 고른다
+async function tapMap(at){
+  if (map.getLevel() > 4) return toast('지도를 조금 더 확대하고 눌러줘');
+  const { Status, SortBy, Geocoder } = kakao.maps.services;
+  const ask = run => new Promise((ok, no) => run((found, status) =>
+    status === Status.OK ? ok(found) : status === Status.ZERO_RESULT ? ok([]) : no(new Error(status))));
+  const body = $('#sheetBody').firstElementChild, shut = $('#sheet').classList.contains('hidden');
+  const near = { location: at, radius: Math.max(20, 40 * 2 ** (map.getLevel() - 3)), sort: SortBy.DISTANCE }; // 화면에서 40픽셀쯤
+  let found;
+  try {
+    // 동네 이름으로 찾으면 종류가 없는 가게까지 나온다. 많은 곳에서 밀리지 않게 데이트할 만한 종류는 따로 찾는다
+    found = (await Promise.all([
+      ask(cb => new Geocoder().coord2RegionCode(at.getLng(), at.getLat(), cb)).then(list => {
+        const dong = list.find(x => x.region_type === 'B');
+        return dong ? ask(cb => ps.keywordSearch(dong.region_4depth_name || dong.region_3depth_name, cb, near)) : [];
+      }),
+      ...DATE_CODES.map(code => ask(cb => ps.categorySearch(code, cb, near)))
+    ])).flat();
+  } catch (e) { console.error(e); return toast('가게 정보를 못 불러왔어'); }
+  // 기다리는 사이에 다른 화면으로 갔다
+  if ($('#sheetBody').firstElementChild !== body || $('#sheet').classList.contains('hidden') !== shut) return;
+  const proj = map.getProjection(), pt = proj.containerPointFromCoords(at);
+  const score = d => { // 글자가 아이콘 아래에 있어서 누른 자리보다 조금 위를 기준으로 잰다. 데이트할 만한 곳을 먼저, 사무실은 뒤로
+    const p = proj.containerPointFromCoords(new kakao.maps.LatLng(d.y, d.x));
+    return Math.hypot(p.x - pt.x, p.y - pt.y + 6) + (DATE_CODES.includes(d.category_group_code) ? 0 : /^(부동산|금융|서비스,산업)/.test(d.category_name) ? 25 : 8);
+  };
+  const list = [...new Map(found.map(d => [d.id, d])).values()].map(d => [score(d), d]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+  if (list.length) openInfo(list[0], list.slice(1));
+}
+const DATE_CODES = ['FD6', 'CE7', 'CT1', 'AT4']; // 음식점, 카페, 문화시설, 관광명소
 
 function shortCat(d){
   if (d.category_group_name) return d.category_group_name;
@@ -918,11 +1006,10 @@ function pickHead(){
 function openPick(){
   flushDrafts();
   view = 'pick';
-  $('#sheetBody').innerHTML = `${pickHead()}<p class="hint">위 검색창에서 찾아서 담아줘.</p>`;
+  $('#sheetBody').innerHTML = `${pickHead()}<p class="hint">위 검색창에서 찾거나 지도에서 가게를 눌러서 담아줘.</p>`;
   $('#sheetBody').onclick = pickClick;
   openSheet();
   $('#q').value = '';
-  $('#q').focus();
 }
 
 // 장소 고르기 화면의 버튼을 처리했으면 true
@@ -1423,7 +1510,7 @@ function drawMemory(){
     if (tab) { memTab = tab.dataset.tab; drawMemory(); sheet.scrollTop = 0; }
     else if (v) openVisit(v.dataset.visit);
     else if (ann) removeAnniversary(ann.dataset.ann);
-    else if (e.target.closest('#findPlace')) { closeSheet(); $('#q').value = ''; $('#q').focus(); toast('다녀온 곳을 검색해줘'); }
+    else if (e.target.closest('#findPlace')) { closeSheet(); $('#q').value = ''; toast('다녀온 곳을 검색하거나 지도에서 눌러줘'); }
   };
   if (memTab === 'anniversary') $('#annForm').onsubmit = e => { e.preventDefault(); addAnniversary($('#annName').value.trim(), $('#annDate').value); };
 }

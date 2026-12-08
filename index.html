@@ -134,6 +134,22 @@
   #viewerClose{right:12px}
   #viewerDel{left:12px}
 
+  /* 카카오맵 장소 화면 */
+  #place{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+  #place[hidden]{display:none}
+  #place .bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+  #place .bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+  #place .frame{flex:1;position:relative}
+  #place .frame span{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub)}
+  #place iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  @media (min-width:768px){ #place{left:12px;right:auto;top:12px;bottom:12px;width:420px;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.2)} }
+
+  /* 달별 폴더 */
+  .folder{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 2px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+  .folder b{font-size:17px}
+  .folder small{font-size:13px;color:var(--sub)}
+  .folder i{margin-left:auto;font-style:normal;color:var(--sub)}
+
   /* 코스 */
   .back{border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--sub);cursor:pointer;padding:6px 0;margin-bottom:4px}
   .wide{width:100%;margin-top:12px;padding:13px}
@@ -180,7 +196,7 @@
   </form>
   <nav class="chips" id="filters">
     <button data-f="course">🗓️ 코스</button>
-    <button data-f="memory">💌 추억</button>
+    <button data-f="memory">💌 기록</button>
     <button data-f="all" class="on">전체 <span id="cAll">0</span></button>
     <button data-f="visited">💗 갔던 곳 <span id="cVisited">0</span></button>
     <button data-f="wish">⭐ 가고 싶은 곳 <span id="cWish">0</span></button>
@@ -196,6 +212,7 @@
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
 <input type="file" id="receiptInput" accept="image/*" hidden>
 <div id="receipt" hidden><div id="receiptBody"></div></div>
+<div id="place" hidden><div class="bar"><b></b><button class="btn ghost" id="placeClose">닫기</button></div><div class="frame"></div></div>
 <div id="viewer" hidden><span>불러오는 중</span><img alt="">
   <button class="btn" id="viewerDel">사진 삭제</button><button class="btn" id="viewerClose">닫기</button></div>
 <div id="toast"></div>
@@ -345,6 +362,11 @@ function init(){
   ['dblclick', 'dragstart', 'zoom_start'].forEach(n => kakao.maps.event.addListener(map, n, () => clearTimeout(tapT)));
   $('#photoInput').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; addPhotos(photoFor, files); });
   $('#receiptInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) openCrop(f); });
+  $('#placeClose').addEventListener('click', () => {
+    hidePlace();
+    if (history.length === placeLen) history.back(); // 카카오맵 안에서 화면을 옮겼으면 뒤로 가기 순서가 섞여서 그냥 닫기만 한다
+  });
+  addEventListener('popstate', hidePlace);
   $('#viewerClose').addEventListener('click', () => { $('#viewer').hidden = true; });
   $('#viewerDel').addEventListener('click', removePhoto);
   $('#filters').addEventListener('click', e => {
@@ -353,7 +375,7 @@ function init(){
       // 코스를 보다가 카드만 닫았으면 그 코스를 다시 연다
       return courseId && $('#sheet').classList.contains('hidden') ? openCourse(courseId) : openCourseList();
     }
-    if (b.dataset.f === 'memory') { courseId = null; memTop = 0; return openMemory(); }
+    if (b.dataset.f === 'memory') { courseId = memMonth = null; memTop = 0; return openMemory(); }
     if (view || courseId) { courseId = null; closeSheet(); }
     filter = b.dataset.f;
     renderPins(); fitToPlaces();
@@ -464,10 +486,13 @@ function showResults(list, title){
            <button class="btn visited" data-record="${saved.id}">+ 기록 남기기</button>`
         : `<button class="btn wish" data-add="wish" data-i="${i}">⭐ 가고 싶어</button>
            <button class="btn visited" data-add="visited" data-i="${i}">💗 갔어</button>`}
+        <button class="btn ghost" data-info="${i}">정보</button>
       </div></div>`;
   }).join('');
 
   $('#sheetBody').onclick = e => {
+    const info = e.target.closest('[data-info]');
+    if (info) { const d = lastResults[+info.dataset.info]; return showPlace(d.place_url, d.place_name); }
     if (pickClick(e)) return;
     const rec = e.target.closest('[data-record]');
     if (rec) return addVisit(rec.dataset.record);
@@ -481,6 +506,20 @@ function showResults(list, title){
 }
 
 /* ================= 장소 정보 ================= */
+// 카카오맵의 장소 화면(사진, 영업시간, 메뉴, 후기)을 앱 안에 띄운다. 네이버는 다른 사이트 안에 못 띄우게 막아놨다
+let placeLen = 0;
+function showPlace(url, name){
+  if (!url) return toast('정보가 없는 곳이야');
+  $('#place b').textContent = name;
+  // sandbox: 카카오맵 화면이 우리 앱을 다른 주소로 넘기지 못하게 막는다
+  $('#place .frame').innerHTML = `<span>불러오는 중</span><iframe title="장소 정보" src="${esc(url.replace('http:', 'https:'))}"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>`;
+  $('#place').hidden = false;
+  history.pushState(null, ''); // 폰의 뒤로 가기로 앱이 꺼지지 않고 이 화면만 닫히게
+  placeLen = history.length;
+}
+function hidePlace(){ $('#place').hidden = true; $('#place .frame').innerHTML = ''; }
+
 // 검색 결과나 지도에서 누른 곳의 정보. others는 지도에서 눌렀을 때 그 근처의 다른 곳
 function openInfo(d, others = []){
   flushDrafts();
@@ -505,8 +544,8 @@ function openInfo(d, others = []){
       ${courseId ? `<button class="btn visited" data-to="stop" style="grid-column:1/-1">+ 코스에 담기</button>` : saved
         ? `<button class="btn visited" data-to="saved" style="grid-column:1/-1">${saved.status === 'visited' ? '💗 갔던 곳' : '⭐ 가고 싶은 곳'}에 저장됨 · 열기</button>`
         : `<button class="btn wish" data-to="wish">⭐ 가고 싶어</button><button class="btn visited" data-to="visited">💗 갔어</button>`}
+      <button class="btn ghost" data-to="info">정보</button>
       <a class="btn naver" href="${naverUrl({ name: d.place_name, address })}" target="_blank" rel="noopener">N 네이버 리뷰</a>
-      <a class="btn ghost" href="${esc(d.place_url)}" target="_blank" rel="noopener">사진·영업시간</a>
     </div>
     ${others.length ? `<div class="field"><label class="t">여기가 아니야? 근처 다른 곳</label><div class="near">
       ${others.map((o, i) => `<button class="btn ghost" data-other="${i}">${esc(o.place_name)}</button>`).join('')}</div></div>` : ''}`;
@@ -515,6 +554,7 @@ function openInfo(d, others = []){
     if (b.dataset.other) { const o = others[+b.dataset.other]; return openInfo(o, [d, ...others.filter(x => x !== o)]); }
     const to = b.dataset.to;
     if (to === 'results') { const top = resultsTop; showResults(lastResults, resultsTitle); $('#sheet').scrollTop = top; }
+    else if (to === 'info') showPlace(d.place_url, d.place_name);
     else if (to === 'course') openCourse(courseId);
     else if (to === 'stop') addStop(d);
     else if (to === 'saved') openDetail(saved.id);
@@ -546,9 +586,9 @@ async function tapMap(at){
   // 기다리는 사이에 다른 화면으로 갔다
   if ($('#sheetBody').firstElementChild !== body || $('#sheet').classList.contains('hidden') !== shut) return;
   const proj = map.getProjection(), pt = proj.containerPointFromCoords(at);
-  const score = d => { // 글자가 아이콘 아래에 있어서 누른 자리보다 조금 위를 기준으로 잰다. 데이트할 만한 곳을 먼저, 사무실은 뒤로
+  const score = d => { // 글자가 아이콘 아래에 있어서 누른 자리보다 조금 위를 기준으로 잰다. 데이트할 만한 곳을 먼저, 사무실과 화장실은 뒤로
     const p = proj.containerPointFromCoords(new kakao.maps.LatLng(d.y, d.x));
-    return Math.hypot(p.x - pt.x, p.y - pt.y + 6) + (DATE_CODES.includes(d.category_group_code) ? 0 : /^(부동산|금융|서비스,산업)/.test(d.category_name) ? 25 : 8);
+    return Math.hypot(p.x - pt.x, p.y - pt.y + 6) + (DATE_CODES.includes(d.category_group_code) ? 0 : /^(부동산|금융|서비스,산업)|화장실/.test(d.category_name) ? 25 : 8);
   };
   const list = [...new Map(found.map(d => [d.id, d])).values()].map(d => [score(d), d]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
   if (list.length) openInfo(list[0], list.slice(1));
@@ -761,8 +801,8 @@ function openDetail(id){
     </div>
 
     <div class="links">
+      <button class="btn ghost" id="info">정보</button>
       <a class="btn naver" href="${naverUrl(p)}" target="_blank" rel="noopener">N 네이버 리뷰</a>
-      <a class="btn ghost" href="${esc(p.kakao_url)}" target="_blank" rel="noopener">카카오맵</a>
     </div>
     <div class="foot"><button class="btn danger" id="del">삭제</button></div>
   `;
@@ -774,6 +814,7 @@ function openDetail(id){
     renderPins();
   };
   $('#memo').oninput = e => typeText('places', id, 'memo', e.target.value);
+  $('#info').onclick = () => showPlace(p.kakao_url, p.name);
   $('#del').onclick = () => removePlace(id);
   $('#newVisit').onclick = () => addVisit(id);
   $('#sheetBody').onclick = e => {
@@ -923,7 +964,7 @@ function drawCourse(){
       </div>${i < list.length - 1 ? legHTML(s, list[i + 1]) : ''}`).join('')}
     <div class="hint" id="guessHint" hidden>어림: 카카오에서 시간을 못 받아서 직선거리로 계산한 값이야</div>
     <button class="btn visited wide" data-act="pick">+ ${list.length ? '다음' : '첫'} 장소</button>
-    ${list.length ? `<button class="btn ghost wide" data-act="done">💗 다녀왔어 (추억으로 남기기)</button>` : ''}
+    ${list.length ? `<button class="btn ghost wide" data-act="done">💗 다녀왔어 (기록으로 남기기)</button>` : ''}
     <div class="foot"><button class="btn danger" data-act="delete">코스 삭제</button></div>
   </div>`;
   sheet.scrollTop = top;
@@ -1070,7 +1111,7 @@ async function addStop(d){
 }
 
 /* ================= 추억: 기록 ================= */
-let memTab = 'month', memTop = 0, drawnMemory;
+let memTab = 'month', memMonth = null, memTop = 0, drawnMemory;
 let visitFrom = 'memory';          // 기록을 닫으면 돌아갈 곳: 'memory' | 'place'
 let photoFor = null, uploading = 0, uploadErr = null; // 사진을 붙일 기록, 남은 장수, 실패 안내 { id, text }
 
@@ -1135,7 +1176,7 @@ function drawVisit(){
   renderPins();
   $('#sheetBody').onclick = null;
   $('#sheetBody').innerHTML = `<div id="visit">
-    <button class="back" data-act="back">‹ ${visitFrom === 'place' ? '장소로' : '추억으로'}</button>
+    <button class="back" data-act="back">‹ ${visitFrom === 'place' ? '장소로' : '기록으로'}</button>
     <div class="d-name">${esc(p?.name)}</div>
     <div class="d-meta">${esc(p?.category)} · ${esc(p?.address)}</div>
     <div class="v-row">
@@ -1215,7 +1256,7 @@ async function removeVisit(id){
 // 코스에 담은 곳을 모두 기록으로 남긴다. 같은 날 같은 곳 기록이 있으면 건너뛴다
 async function finishCourse(id){
   const c = data.courses.find(x => x.id === id), list = stopsOf(id), date = c.date || today();
-  if (adding || !confirm(`담은 곳 ${list.length}개를 ${dateText(date)} 추억으로 남길까?`)) return;
+  if (adding || !confirm(`담은 곳 ${list.length}개를 ${dateText(date)} 기록으로 남길까?`)) return;
   adding = true;
   try {
     for (const s of list) {
@@ -1236,9 +1277,9 @@ async function finishCourse(id){
     return toast('다 못 옮겼어. 다시 눌러줘');
   } finally { adding = false; }
   courseId = null;
-  memTab = 'month'; memTop = 0;
+  memTab = 'month'; memMonth = date.slice(0, 7); memTop = 0;
   openMemory();
-  toast('💌 추억으로 남겼어');
+  toast('💌 기록으로 남겼어');
 }
 
 /* ================= 추억: 사진 ================= */
@@ -1475,6 +1516,7 @@ function openMemory(){
   $('#sheet').scrollTop = memTop;
 }
 
+const monthName = m => `${m.slice(0, 4)}-${+m.slice(5)}`; // 2025-01 -> 2025-1
 function memoryHTML(){
   const all = [...data.visits].sort(newest);
   if (memTab === 'anniversary') {
@@ -1490,8 +1532,12 @@ function memoryHTML(){
   if (!all.length) return `<p class="hint">아직 기록이 없어. 아래 버튼을 눌러서 다녀온 곳을 찾아봐.</p>`;
   if (memTab === 'region') return groupBy(all, regionOf).sort((a, b) => a[0].localeCompare(b[0], 'ko'))
     .map(([name, list]) => `<h3 class="group">${esc(name)} <span class="saved-tag">${list.length}</span></h3>${list.map(v => visitCard(v, { date: true })).join('')}`).join('');
-  return groupBy(all, v => v.date.slice(0, 7)).map(([month, list]) => `<h3 class="group">${+month.slice(0, 4)}년 ${+month.slice(5)}월</h3>`
-    + groupBy(list, v => v.date).map(([d, day]) => `<div class="day">${dateText(d).split('년 ')[1]}</div>${day.map(v => visitCard(v)).join('')}`).join('')).join('');
+  // 달마다 폴더 하나. 누르면 그 달 기록만 보여준다
+  const month = all.filter(v => v.date.slice(0, 7) === memMonth);
+  if (!month.length) return groupBy(all, v => v.date.slice(0, 7))
+    .map(([m, list]) => `<button class="folder" data-month="${m}">📁 <b>${monthName(m)}</b> <small>${list.length}개</small><i>›</i></button>`).join('');
+  return `<button class="back" data-month="">‹ 달별</button><h3 class="group" style="margin-top:0">${monthName(memMonth)} <span class="saved-tag">${month.length}개</span></h3>`
+    + groupBy(month, v => v.date).map(([d, day]) => `<div class="day">${dateText(d).split('년 ')[1]}</div>${day.map(v => visitCard(v)).join('')}`).join('');
 }
 
 function drawMemory(){
@@ -1499,15 +1545,17 @@ function drawMemory(){
   view = 'memory';
   drawnMemory = memoryState();
   renderPins();
-  $('#sheetBody').innerHTML = `<h3>우리 추억</h3>
+  $('#sheetBody').innerHTML = `<h3>우리 기록</h3>
     <div class="seg tabs">${Object.entries(MEM_TABS).map(([k, t]) => `<button data-tab="${k}" class="${k === memTab ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${memoryHTML()}
     ${memTab === 'anniversary' ? '' : `<button class="btn visited wide" id="findPlace">+ 기록 남기기</button>`}`;
   sheet.scrollTop = top;
   loadPhotos();
   $('#sheetBody').onclick = e => {
+    const month = e.target.closest('[data-month]');
+    if (month) { memMonth = month.dataset.month || null; drawMemory(); sheet.scrollTop = 0; return; }
     const tab = e.target.closest('[data-tab]'), v = e.target.closest('[data-visit]'), ann = e.target.closest('[data-ann]');
-    if (tab) { memTab = tab.dataset.tab; drawMemory(); sheet.scrollTop = 0; }
+    if (tab) { memTab = tab.dataset.tab; memMonth = null; drawMemory(); sheet.scrollTop = 0; }
     else if (v) openVisit(v.dataset.visit);
     else if (ann) removeAnniversary(ann.dataset.ann);
     else if (e.target.closest('#findPlace')) { closeSheet(); $('#q').value = ''; toast('다녀온 곳을 검색하거나 지도에서 눌러줘'); }
